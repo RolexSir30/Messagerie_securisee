@@ -133,7 +133,7 @@ def message_details(message_id):
 
     username = session['username']
     cursor = mydb.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM messages WHERE idmessages = %s AND source_name = %s", (message_id, username))
+    cursor.execute("SELECT * FROM messages WHERE idmessages = %s AND (source_name = %s OR destination_name = %s)", (message_id, username, username))
     message = cursor.fetchone()
 
     if message:
