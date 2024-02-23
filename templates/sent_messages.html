@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet"  href="/static/index.css" type="text/css">
+    <meta charset="UTF-8">
+    <title>Sent Messages</title>
+</head>
+<body>
+{% block navbar %}
+        {% include 'navbar.html' %}
+    {% endblock %}
+<div class="content">
+    <h1>Sent Messages</h1>
+    <ul>
+        {% for message in sent_messages %}
+            <li>
+                <a href="{{ url_for('message_details', message_id=message.idmessages) }}">To: {{ message.destination_name }}</a>
+                <a href="{{ url_for('message_details', message_id=message.idmessages) }}">Date: {{ message.date }}</a>
+                <a href="{{ url_for('message_details', message_id=message.idmessages) }}">Subject: {{ message.object }}</a>
+            </li>
+        {% endfor %}
+    </ul>
+    </div>
+</body>
+</html>
