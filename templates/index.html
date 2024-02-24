@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,4 +17,24 @@
 </div>
 <button class="update-button"><a href="{{url_for('profile')}}"> Profile</a> </button>
 </body>
+=======
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="/static/index.css">
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+{% block navbar %}
+        {% include 'navbar.html' %}
+    {% endblock %}
+<div class="content">
+    {% if error %}
+        <p>{{ error }}</p>
+    {% endif %}
+</div>
+
+</body>
+>>>>>>> dec3adb95327a094a9e2a3dea33135001aeb03c1
 </html>

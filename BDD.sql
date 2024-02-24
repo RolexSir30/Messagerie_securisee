@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 -- MySQL dump 10.13  Distrib 8.0.36, for Win64 (x86_64)
 --
 -- Host: 127.0.0.1    Database: projets2_schema
@@ -22,6 +23,8 @@
 DROP TABLE IF EXISTS `messages`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
+=======
+>>>>>>> dec3adb95327a094a9e2a3dea33135001aeb03c1
 CREATE TABLE `messages` (
   `idmessages` int NOT NULL AUTO_INCREMENT,
   `source` int DEFAULT NULL,
@@ -35,6 +38,7 @@ CREATE TABLE `messages` (
   UNIQUE KEY `idmessages_UNIQUE` (`idmessages`),
   KEY `destination_idx` (`destination`),
   KEY `source_idx` (`source`),
+<<<<<<< HEAD
   CONSTRAINT `fk_destination` FOREIGN KEY (`destination`) REFERENCES `user` (`iduser`),
   CONSTRAINT `fk_source` FOREIGN KEY (`source`) REFERENCES `user` (`iduser`)
 ) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -57,18 +61,28 @@ UNLOCK TABLES;
 DROP TABLE IF EXISTS `user`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
+=======
+  CONSTRAINT `destination` FOREIGN KEY (`destination`) REFERENCES `user` (`iduser`),
+  CONSTRAINT `source` FOREIGN KEY (`source`) REFERENCES `user` (`iduser`)
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+>>>>>>> dec3adb95327a094a9e2a3dea33135001aeb03c1
 CREATE TABLE `user` (
   `iduser` int NOT NULL AUTO_INCREMENT,
   `name` varchar(45) NOT NULL,
   `password` varchar(600) NOT NULL,
   `phone` varchar(45) NOT NULL,
   `mail` varchar(45) NOT NULL,
+<<<<<<< HEAD
   `profile_picture` varchar(255) NOT NULL DEFAULT 'default.jpg',
+=======
+>>>>>>> dec3adb95327a094a9e2a3dea33135001aeb03c1
   PRIMARY KEY (`iduser`),
   UNIQUE KEY `iduser_UNIQUE` (`iduser`),
   UNIQUE KEY `name_UNIQUE` (`name`),
   UNIQUE KEY `phone_UNIQUE` (`phone`),
   UNIQUE KEY `mail_UNIQUE` (`mail`)
+<<<<<<< HEAD
 ) ENGINE=InnoDB AUTO_INCREMENT=33 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -96,3 +110,6 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2024-02-24 19:44:33
+=======
+) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+>>>>>>> dec3adb95327a094a9e2a3dea33135001aeb03c1

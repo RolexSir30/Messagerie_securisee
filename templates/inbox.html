@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -22,4 +23,30 @@
         {% endfor %}
     </ul>
 </body>
+=======
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet"  href="/static/index.css" type="text/css">
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+{% block navbar %}
+        {% include 'navbar.html' %}
+    {% endblock %}
+<br> <br> <br>
+<h1>Boîte de réception</h1>
+    <ul>
+        {% for message in messages %}
+            <li>
+                <a href="{{ url_for('message_details', message_id=message.idmessages) }}"><strong>ID Personne:</strong> {{ message.source }}<br></a>
+                <a href="{{ url_for('message_details', message_id=message.idmessages) }}"><strong>Nom :</strong> {{message.source_name}}<br></a>
+                <a href="{{ url_for('message_details', message_id=message.idmessages) }}"><strong>Date:</strong> {{ message.date }}<br></a>
+                <a href="{{ url_for('message_details', message_id=message.idmessages) }}"><strong>Object:</strong> {{ message.object }}</a>
+            </li>
+        {% endfor %}
+    </ul>
+</body>
+>>>>>>> dec3adb95327a094a9e2a3dea33135001aeb03c1
 </html>
