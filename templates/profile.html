@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile</title>
+</head>
+<body>
+<h1>My Profile</h1>
+{% if user.profile_picture %}
+<img src="{{ url_for('static', filename='profile_pictures/' + user.profile_picture) }}" alt="Profile Picture"
+     width="200" height="200">
+{% else %}
+<img src="{{ url_for('static', filename='profile_pictures/default.jpg') }}" alt="Default Profile Picture" width="200"
+     height="200">
+{% endif %}
+
+
+<p><strong>Username:</strong> {{ user.name }}</p>
+<p><strong>Email:</strong> {{ user.mail }}</p>
+<p><strong>Phone:</strong> {{ user.phone }}</p>
+
+
+<a href="{{ url_for('edit_profile') }}">Edit Profile</a>
+</body>
+</html>

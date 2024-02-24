@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet"  href="/static/index.css" type="text/css">
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+{% block navbar %}
+        {% include 'navbar.html' %}
+    {% endblock %}
+<div class="content">
+<h1>Send a message</h1>
+    <form action="/send_message" method="post">
+        <label for="destination">Destinataire:</label>
+        <input type="text" id="destination" name="destination" required><br>
+        <label for="object">Object</label>
+        <input type="text" id="object" name="object" required><br>
+        <label for="message">Message:</label><br>
+        <textarea id="message" name="message" rows="4" cols="50" required></textarea><br>
+
+        <input type="submit" value="Envoyer">
+    </form>
+{% if error %}
+        <p>{{ error }}</p>
+    {% endif %}
+    </div>
+</body>
+</html>
