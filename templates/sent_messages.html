@@ -1,25 +1,31 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet"  href="/static/index.css" type="text/css">
+    <link rel="stylesheet" href="/static/sent.css" type="text/css">
     <meta charset="UTF-8">
     <title>Sent Messages</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="{{ url_for('static', filename='index.js') }}"></script>
 </head>
 <body>
 {% block navbar %}
-        {% include 'navbar.html' %}
-    {% endblock %}
-<div class="content">
-    <h1>Sent Messages</h1>
-    <ul>
-        {% for message in sent_messages %}
-            <li>
-                <a href="{{ url_for('message_details', message_id=message.idmessages) }}">To: {{ message.destination_name }}</a>
-                <a href="{{ url_for('message_details', message_id=message.idmessages) }}">Date: {{ message.date }}</a>
-                <a href="{{ url_for('message_details', message_id=message.idmessages) }}">Subject: {{ message.object }}</a>
-            </li>
-        {% endfor %}
-    </ul>
-    </div>
+    {% include 'navbar.html' %}
+{% endblock %}
+<br> <br> <br>
+<h1>Sent Messages</h1>
+<table>
+    <tr>
+        <th>To</th>
+        <th>Subject</th>
+        <th>Date</th>
+    </tr>
+    {% for message in sent_messages %}
+    <tr>
+        <td><a href="#" onclick="filterMessages2('{{ message.destination_name }}')"><div class="object-link">{{ message.destination_name }}</div></a></td>
+        <td><a href="{{ url_for('message_details', message_id=message.idmessages) }}">{{ message.object }}</a></td>
+        <td><a href="{{ url_for('message_details', message_id=message.idmessages) }}">{{ message.date }}</a></td>
+    </tr>
+    {% endfor %}
+</table>
 </body>
 </html>

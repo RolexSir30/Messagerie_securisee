@@ -1,0 +1,188 @@
+body{
+    background-color: #dcd7d7;
+}
+
+.basic-container{
+    max-width: 400px;
+    margin: 50px auto;
+    padding: 55px;
+    /*background-color: #f9f9f9;*/
+    margin-top:150px;
+    background: radial-gradient(circle, #929292, #d7d7d7);
+    border-radius: 25px;
+    box-shadow: 0 25px 25px rgba(0, 0, 0, 0.1);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+}
+
+.basic-container h1{
+    text-align: center;
+    color: #333;
+}
+
+.update-button{
+    background-color: #333;
+    color: #fff;
+    border: none;
+    padding: 10px 23px;
+    margin-top: 10px;
+    cursor: pointer;
+    font-size: 125%;
+}
+.update-button:hover{
+    background-color: #555;
+}
+
+.navbar {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    background: radial-gradient(circle, #929292, #d7d7d7);
+    padding: 10px;
+    position: fixed;
+    top: 0;
+    height:65px;
+    width: 100%;
+}
+.navbar a {
+    text-decoration: none;
+    font-weight: bold;
+    padding: 10px;
+    max-width: 380px;
+}
+.content{
+    padding-top:5%;
+}
+.navbar-button{
+    background-color: #333;
+    color: #fff;
+    border: none;
+    padding: 10px;
+    margin-top: 10px;
+    margin-left: 5px;
+    cursor: pointer;
+}
+
+.navbar-button:hover{
+    background-color: #555;
+}
+
+.navbar-text{
+    padding: 10px;
+    margin-top: 10px;
+    margin-left: 5px;
+    white-space: nowrap;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+table, th, td {
+    border: 1px solid black;
+}
+
+th, td {
+    padding: 8px;
+    text-align: center;
+}
+
+th {
+    background-color: #f2f2f2;
+}
+
+th:nth-child(3),
+td:nth-child(3) {
+    width: 40%;
+}
+th:nth-child(4),
+td:nth-child(4) {
+    width: 20%;
+}
+
+td:hover {
+    background-color: lightgray;
+    cursor: pointer;
+}
+
+td:nth-child(1) {
+    position: relative; /* Définit la position relative pour que les éléments positionnés à l'intérieur soient positionnés par rapport à celui-ci */
+}
+
+td:nth-child(1):hover::after {
+    content: "Filtrer par ID";
+    display: block;
+    position: absolute;
+    top: 0; /* Position verticale à partir du haut de la cellule */
+    left: 100%; /* Position horizontale à partir de la droite de la cellule */
+    background-color: black;
+    color: white;
+    padding: 5px;
+    border-radius: 5px;
+    white-space: nowrap; /* Empêche le texte de se renvoyer à la ligne */
+}
+td:nth-child(2) {
+    position: relative; /* Définit la position relative pour que les éléments positionnés à l'intérieur soient positionnés par rapport à celui-ci */
+}
+
+td:nth-child(2):hover::after {
+    content: "Filtrer par nom";
+    display: block;
+    position: absolute;
+    top: 0; /* Position verticale à partir du haut de la cellule */
+    left: 100%; /* Position horizontale à partir de la droite de la cellule */
+    background-color: black;
+    color: white;
+    padding: 5px;
+    border-radius: 5px;
+    white-space: nowrap; /* Empêche le texte de se renvoyer à la ligne */
+}
+
+
+/* Effet hover sur la case Object */
+td:nth-child(3):hover::before {
+    content: "Voir le message";
+    display: block;
+    position: absolute;
+    background-color: black;
+    color: white;
+    padding: 5px;
+    border-radius: 5px;
+}
+.object-link {
+    display: block; /* Permet au lien de remplir toute la cellule */
+    text-decoration: none; /* Supprime les soulignements par défaut des liens */
+    color: inherit; /* Utilise la couleur de texte héritée */
+    cursor: pointer; /* Change le curseur au survol pour indiquer que c'est cliquable */
+    padding: 5px; /* Ajoute un espacement pour améliorer l'ergonomie */
+}
+.content {
+    width: 80%;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.center {
+    text-align: center;
+}
+
+.message-info {
+    margin-bottom: 20px;
+}
+
+.message-info p {
+    margin: 5px 0;
+}
+
+.message-content {
+    border: 1px solid #ccc;
+    padding: 10px;
+    border-radius: 5px;
+    background-color: #f9f9f9;
+}
+
+.message-content p {
+    margin: 5px 0;
+}

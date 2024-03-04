@@ -2,7 +2,7 @@
 # Press Maj+F10 to execute it or replace it with your code.
 # Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
 import cursor
-import rsa
+
 from flask_bcrypt import Bcrypt
 import mysql.connector
 from flask import Flask, render_template, request, session, redirect, url_for
@@ -15,50 +15,39 @@ bcrypt = Bcrypt(app)
 mydb = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="",
-    database="cyber"
+    password="JEEeshop2023",
+    database="webapp"
 )
 
 @app.route("/")
 def bonjour():
     return render_template("index.html")
 
-@app.route("/register", methods=["GET", "POST"])
+
+@app.route("/register",methods=["GET","POST"])
 def register():
+    if 'logged_in' in session:
+        return redirect(url_for('home'))
     if request.method == "GET":
         return render_template("register.html")
     data = request.form
-    print("Données du formulaire d'inscription:", data)  # Débogage
     cursor = mydb.cursor()
-    try:
-        cursor.execute("SELECT * FROM user WHERE name=%s", (data["username"],))
-        if cursor.fetchone():
-            return render_template("index.html")
-
-        cursor.execute("SELECT * FROM user WHERE mail=%s", (data["email"],))
-        if cursor.fetchone():
-            return render_template("index.html")
-
-        cursor.execute("SELECT * FROM user WHERE phone=%s", (data["phone"],))
-        if cursor.fetchone():
-            return render_template("index.html")
-
-        hashed_password = bcrypt.generate_password_hash(data["password"]).decode('utf-8')
-        public_key,private_key = rsa.newkeys(1024) #creation de clés publiques et clés privés 
-        public_key_str = public_key.save_pkcs1().decode('utf-8')
-        private_key_str = private_key.save_pkcs1().decode('utf-8')
-        cursor.execute("INSERT INTO user (name, password, mail, phone,public_key,private_key) VALUES (%s, %s, %s, %s,%s,%s);",
-                       (data["username"], hashed_password, data["email"], data["phone"],public_key_str,private_key_str))
-        mydb.commit()
-        print("Inscription réussie!")  # Débogage
-        return render_template("login.html")
-    except Exception as e:
-        print("Erreur lors de l'inscription:", e)  # Débogage
-        mydb.rollback()
-        return render_template("error.html", error="Erreur lors de l'inscription. Veuillez réessayer.")
-    finally:
-        cursor.close()
-
+    cursor.execute("SELECT * FROM user where name=%s",(data["username"],))
+    if cursor.rowcount != 0:
+        return render_template("index.html")
+    cursor.fetchall()
+    cursor.execute("SELECT * FROM user where mail=%s",(data["email"],))
+    if cursor.rowcount != 0:
+        return render_template("index.html")
+    cursor.fetchall()
+    cursor.execute("SELECT * FROM user where phone=%s",(data["phone"],))
+    if cursor.rowcount != 0:
+        return render_template("index.html")
+    cursor.fetchall()
+    hashed_password = bcrypt.generate_password_hash(data["password"]).decode('utf-8')
+    cursor.execute("INSERT INTO user(name, password, mail, phone) VALUES (%s, %s, %s, %s);", (data["username"], hashed_password, data["email"], data["phone"],))
+    mydb.commit()
+    return render_template("login.html")
 
 @app.route("/login", methods=["GET","POST"])
 def login():
@@ -181,107 +170,32 @@ def logout():
     session.pop('username', None)
     return redirect(url_for('login'))
 
+@app.route("/filter_messages/<username>")
+def filter_messages(username):
+    if 'username' not in session:
+        return redirect(url_for('login'))
 
+    cursor = mydb.cursor(dictionary=True)
+    cursor.execute("SELECT * FROM messages WHERE source_name = %s ORDER BY date DESC", (username,))
+    filtered_messages = cursor.fetchall()
 
+    return render_template('inbox.html', messages=filtered_messages)
 
+@app.route("/filter_messages2/<username>")
+def filter_messages2(username):
+    if 'username' not in session:
+        return redirect(url_for('login'))
 
-@app.route("/profile", methods=["GET", "POST"])
+    cursor = mydb.cursor(dictionary=True)
+    cursor.execute("SELECT * FROM messages WHERE destination_name = %s ORDER BY date DESC", (username,))
+    filtered_messages = cursor.fetchall()
+
+    return render_template('sent_messages.html', messages=filtered_messages)
+
+@app.route("/profile")
 def profile():
-    if 'logged_in' not in session:
-        return redirect(url_for('login'))
-
-    username = session['username']
-    cursor = mydb.cursor(dictionary=True)
-
-    if request.method == "POST":
-        data = request.form
-        cursor.execute("UPDATE user SET name=%s, mail=%s, phone=%s WHERE name=%s",
-                       (data["username"], data["email"], data["phone"], username))
-        mydb.commit()
-        cursor.close()
-        session['username'] = data["username"]
-        return redirect(url_for('profile'))
-
-    cursor.execute("SELECT * FROM user WHERE name = %s", (username,))
-    user_info = cursor.fetchone()
-    cursor.close()
-
-    return render_template("profile.html", user=user_info)
-
-
-from flask import redirect, url_for
-
-
-@app.route("/edit_profile", methods=["GET", "POST"])
-def edit_profile():
-    if 'logged_in' not in session:
-        return redirect(url_for('login'))
-
-    username = session['username']
-    cursor = mydb.cursor(dictionary=True)
-
-    if request.method == "POST":
-        data = request.form
-
-        if 'profile_picture' in request.files:
-            file = request.files['profile_picture']
-        
-            if file and allowed_file(file.filename):
-                filename = secure_filename(file.filename)
-                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-
-                cursor.execute("UPDATE user SET name=%s, mail=%s, phone=%s, profile_picture=%s WHERE name=%s",
-                               (data["username"], data["email"], data["phone"], filename, username))
-        else:
-
-            cursor.execute("UPDATE user SET name=%s, mail=%s, phone=%s WHERE name=%s",
-                           (data["username"], data["email"], data["phone"], username))
-
-
-        if data["new_password"]:
-            hashed_password = bcrypt.generate_password_hash(data["new_password"]).decode('utf-8')
-            cursor.execute("UPDATE user SET password=%s WHERE name=%s",
-                           (hashed_password, username))
-
-        mydb.commit()
-        session['username'] = data["username"]
-        cursor.close()  
-        return redirect(url_for('profile'))
-
-
-    cursor.execute("SELECT * FROM user WHERE name = %s", (username,))
-    user_info = cursor.fetchone()
-    cursor.close()
-
-    return render_template("edit_profile.html", user=user_info)
-
-
-@app.route("/upload_profile_picture", methods=["POST"])
-def upload_profile_picture():
-    if 'logged_in' not in session:
-        return redirect(url_for('login'))
-
-    if request.method == 'POST':
-        if 'file' not in request.files:
-            return redirect(request.url)
-
-        file = request.files['file']
-
-        if file.filename == '':
-            return redirect(request.url)
-
-        if file and allowed_file(file.filename):
-            filename = secure_filename(file.filename)
-            file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-            return redirect(url_for('profile'))
-
-    return redirect(url_for('profile'))
-
-
-
-
-
-
+    # Code pour afficher le profil de l'utilisateur
+    return render_template("profile.html")
 
 
 if __name__ == '__main__':
