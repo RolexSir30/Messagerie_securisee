@@ -9,17 +9,17 @@
 {% block navbar %}
         {% include 'navbar.html' %}
     {% endblock %}
-<div class="content">
+<div class="content-newmessage">
 <h1>Send a message</h1>
     <form action="/send_message" method="post">
-        <label for="destination">Destinataire:</label>
-        <input type="text" id="destination" name="destination" required><br>
-        <label for="object">Object</label>
-        <input type="text" id="object" name="object" required><br>
-        <label for="message">Message:</label><br>
-        <textarea id="message" name="message" rows="4" cols="50" required></textarea><br>
+        <label for="destination"><strong>Destination</strong></label>
+        <input type="text" id="destination" name="destination" class="input-style" required><br>
+        <label for="object"><strong>Object</strong></label>
+        <input type="text" id="object" name="object" class="input-style" required><br>
+        <label for="message"><strong>Message</strong></label><br>
+        <textarea id="message" name="message" rows="4" cols="50" class="message-style" required></textarea><br>
 
-        <input type="submit" value="Envoyer">
+        <input type="submit" value="Submit" class="update-button">
     </form>
 {% if error %}
         <p>{{ error }}</p>

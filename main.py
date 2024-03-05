@@ -71,7 +71,7 @@ def login():
                 user_id = cursor.fetchone()  # Obtenez le premier élément de la première ligne
                 session['user_id'] = user_id  # Stockez l'ID de l'utilisateur dans la session
                 print(user_id)  # Vérifiez l'ID de l'utilisateur
-                return redirect(url_for('home'))
+                return redirect(url_for('inbox'))
             else:
                 error = 'Mot de passe incorrect. Veuillez réessayer.'
                 return render_template('login.html', error=error)
@@ -185,12 +185,10 @@ def filter_messages(username):
 def filter_messages2(username):
     if 'username' not in session:
         return redirect(url_for('login'))
-
     cursor = mydb.cursor(dictionary=True)
     cursor.execute("SELECT * FROM messages WHERE destination_name = %s ORDER BY date DESC", (username,))
-    filtered_messages = cursor.fetchall()
-
-    return render_template('sent_messages.html', messages=filtered_messages)
+    filtered_messages2 = cursor.fetchall()
+    return render_template('sent_messages.html', sent_messages=filtered_messages2)
 
 @app.route("/profile")
 def profile():
