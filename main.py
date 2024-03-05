@@ -6,8 +6,10 @@ import cursor
 from flask_bcrypt import Bcrypt
 import mysql.connector
 from flask import Flask, render_template, request, session, redirect, url_for
+
 import os
 
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
@@ -18,6 +20,17 @@ mydb = mysql.connector.connect(
     password="JEEeshop2023",
     database="webapp"
 )
+UPLOAD_FOLDER = 'static/profile_pictures'
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+if not os.path.exists(app.config['UPLOAD_FOLDER']):
+    os.makedirs(app.config['UPLOAD_FOLDER'])
+
+
+def allowed_file(filename):
+    return '.' in filename and \
+           filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
 
 @app.route("/")
 def bonjour():
@@ -192,8 +205,65 @@ def filter_messages2(username):
 
 @app.route("/profile")
 def profile():
-    # Code pour afficher le profil de l'utilisateur
-    return render_template("profile.html")
+    if 'logged_in' not in session:
+        return redirect(url_for('login'))
+    username = session['username']
+    cursor = mydb.cursor(dictionary=True)
+    if request.method == "POST":
+        data = request.form
+        cursor.execute("UPDATE user SET name=%s, mail=%s, phone=%s WHERE name=%s",
+                       (data["username"], data["email"], data["phone"], username))
+        mydb.commit()
+        cursor.close()
+        session['username'] = data["username"]
+        return redirect(url_for('profile'))
+
+    cursor.execute("SELECT * FROM user WHERE name = %s", (username,))
+    user_info = cursor.fetchone()
+    cursor.close()
+
+    return render_template("profile.html", user=user_info)
+
+@app.route("/edit_profile", methods=["GET", "POST"])
+def edit_profile():
+    if 'logged_in' not in session:
+        return redirect(url_for('login'))
+
+    username = session['username']
+    cursor = mydb.cursor(dictionary=True)
+
+    if request.method == "POST":
+        data = request.form
+
+        if 'profile_picture' in request.files:
+            file = request.files['profile_picture']
+
+            if file and allowed_file(file.filename):
+                filename = secure_filename(file.filename)
+                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+
+                cursor.execute("UPDATE user SET name=%s, mail=%s, phone=%s, profile_picture=%s WHERE name=%s",
+                               (data["username"], data["email"], data["phone"], filename, username))
+        else:
+
+            cursor.execute("UPDATE user SET name=%s, mail=%s, phone=%s WHERE name=%s",
+                           (data["username"], data["email"], data["phone"], username))
+
+        if data["new_password"]:
+            hashed_password = bcrypt.generate_password_hash(data["new_password"]).decode('utf-8')
+            cursor.execute("UPDATE user SET password=%s WHERE name=%s",
+                           (hashed_password, username))
+
+        mydb.commit()
+        session['username'] = data["username"]
+        cursor.close()
+        return redirect(url_for('profile'))
+
+    cursor.execute("SELECT * FROM user WHERE name = %s", (username,))
+    user_info = cursor.fetchone()
+    cursor.close()
+
+    return render_template("edit_profile.html", user=user_info)
 
 
 if __name__ == '__main__':
