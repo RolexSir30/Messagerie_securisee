@@ -243,17 +243,7 @@ def message_details(message_id):
         private_key_pem_bytes = private_key_pem.encode('utf-8')
         private_key = serialization.load_pem_private_key(private_key_pem_bytes, password=None,
                                                          backend=default_backend())
-
-        cursor.execute("SELECT public_key FROM user WHERE name = %s", (message['source_name'],))
-        public_key_pem = cursor.fetchone()['public_key']
-        public_key = load_public_key(public_key_pem)
-
-        if username == message['source_name']:
-            key = private_key
-        else:
-            key = public_key
-
-        decrypted_message = decrypt_message_with_private_key(message['message'], key)
+        decrypted_message = decrypt_message_with_private_key(message['message'], private_key)
 
         message['message'] = decrypted_message
 
