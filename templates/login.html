@@ -2,25 +2,27 @@
 <html lang="en">
 <head>
     <link rel="stylesheet" type="text/css" href="/static/index.css">
+     <script src="https://www.google.com/recaptcha/api.js"></script>
+    <script src="{{ url_for('static', filename='index.js') }}"></script>
     <meta charset="UTF-8">
     <title>Title</title>
 </head>
 <body>
 {% block navbar %}
-        {% include 'navbar.html' %}
-    {% endblock %}
+    {% include 'navbar.html' %}
+{% endblock %}
 <div class="content">
-<form action="/login" method="POST">
-    <div class="basic-container">
-        <label for="username"><strong>Username</strong></label>
-        <input type="text" id="username" name="username" class="input-style" required>
+    <form action="/login" method="POST" id="login-form">
+        <div class="basic-container">
+            <label for="username"><strong>Username</strong></label>
+            <input type="text" id="username" name="username" class="input-style" required>
 
-        <label for="password"><strong>Password</strong></label>
-        <input type="password" id="password" name="password" class="input-style" required>
+            <label for="password"><strong>Password</strong></label>
+            <input type="password" id="password" name="password" class="input-style" required>
+            <button type="submit" value="Login" data-sitekey="{{ site_key }}" data-callback='onSubmit' data-action='submit' class="g-recaptcha update-button"> Login</button>
 
-        <input type="submit" value="Login" class="update-button">
-    </div>
+        </div>
     </form>
-    </div>
+</div>
 </body>
 </html>

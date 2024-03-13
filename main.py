@@ -1,14 +1,16 @@
 import os
-
 import mysql.connector
+import requests
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.primitives.asymmetric.padding import OAEP, MGF1
-from flask import Flask, render_template, request, session, redirect, url_for
+from cryptography.hazmat.primitives.asymmetric.padding import MGF1, OAEP
+from flask import Flask, render_template, request, session, redirect, url_for, abort
 from flask_bcrypt import Bcrypt
+from flask_wtf import RecaptchaField
 from werkzeug.utils import secure_filename
+
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
@@ -16,14 +18,20 @@ bcrypt = Bcrypt(app)
 mydb = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="cytech",
-    database="projets2_schema"
+    password="JEEeshop2023",
+    database="webapp"
 )
+
 UPLOAD_FOLDER = 'static/profile_pictures'
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 if not os.path.exists(app.config['UPLOAD_FOLDER']):
     os.makedirs(app.config['UPLOAD_FOLDER'])
+
+
+SITE_KEY = '6LdyzZcpAAAAAIsJkZRMxiX3tC4SD4RM3-3llTOB'
+SECRET_KEY = '6LdyzZcpAAAAANEn7bG4PjJagaCLARiKHg1BOdsg'
+VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify'
 
 
 def generate_rsa_key_pair():
@@ -47,8 +55,7 @@ def generate_rsa_key_pair():
 
 def allowed_file(filename):
     return '.' in filename and \
-        filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
-
+           filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 @app.route("/")
 def bonjour():
@@ -89,11 +96,14 @@ def register():
     return render_template("login.html")
 
 
-@app.route("/login", methods=["GET", "POST"])
+@app.route("/login", methods=["GET","POST"])
 def login():
     if request.method == "GET":
-        return render_template("login.html")
-
+        return render_template("login.html", site_key=SITE_KEY)
+    secret_response = request.form['g-recaptcha-response']
+    verify_response = requests.post(url=f'{VERIFY_URL}?secret={SECRET_KEY}&response={secret_response}').json()
+    if verify_response['success'] == False or verify_response['score'] < 0.5:                           #VERIFICAITON CAPTCHA
+        abort(401)
     data = request.form
     username = data['username']
     password = data['password']
@@ -139,10 +149,10 @@ def encrypt_message_with_public_key(message, public_key):
     return encrypted_message
 
 
-def decrypt_message_with_private_key(encrypted_message_hex, private_key):
+def decrypt_message_with_private_key(encrypted_message_hex, key):
     encrypted_message = bytes.fromhex(encrypted_message_hex)
     try:
-        decrypted_message = private_key.decrypt(
+        decrypted_message = key.decrypt(
             encrypted_message,
             OAEP(
                 mgf=MGF1(algorithm=hashes.SHA256()),
@@ -154,7 +164,6 @@ def decrypt_message_with_private_key(encrypted_message_hex, private_key):
     except Exception as e:
         print("Decryption error:", e)
         return None
-
 
 @app.route("/send_message", methods=["GET", "POST"])
 def send_message():
@@ -177,13 +186,17 @@ def send_message():
             destination_id = destination_row['iduser']
             destination_public_key_pem = destination_row['public_key']
 
+            # Vérifier si la clé publique du destinataire est valide
             if destination_public_key_pem is None:
                 error_message = f"La clé publique du destinataire '{destination_name}' est manquante."
                 return render_template('send_message.html', error=error_message)
 
             destination_public_key = load_public_key(destination_public_key_pem)
 
+            # Chiffrer le message avec la clé publique du destinataire
             encrypted_message = encrypt_message_with_public_key(message, destination_public_key)
+
+            # Convertir le message chiffré en une chaîne hexadécimale
             encrypted_message_hex = encrypted_message.hex()
 
             cursor.execute(
@@ -195,7 +208,9 @@ def send_message():
             error_message = f"Destination user '{destination_name}' not found."
             return render_template('send_message.html', error=error_message)
 
+    # Si la méthode n'est pas POST, afficher simplement le formulaire de nouveau message
     return render_template('send_message.html')
+
 
 
 @app.route("/inbox", methods=["GET"])
@@ -228,13 +243,24 @@ def message_details(message_id):
         private_key_pem_bytes = private_key_pem.encode('utf-8')
         private_key = serialization.load_pem_private_key(private_key_pem_bytes, password=None,
                                                          backend=default_backend())
-        decrypted_message = decrypt_message_with_private_key(message['message'], private_key)
+
+        cursor.execute("SELECT public_key FROM user WHERE name = %s", (message['source_name'],))
+        public_key_pem = cursor.fetchone()['public_key']
+        public_key = load_public_key(public_key_pem)
+
+        if username == message['source_name']:
+            key = private_key
+        else:
+            key = public_key
+
+        decrypted_message = decrypt_message_with_private_key(message['message'], key)
 
         message['message'] = decrypted_message
 
         return render_template('message_details.html', message=message)
     else:
         return render_template('unauthorized.html')
+
 
 
 
@@ -247,7 +273,6 @@ def sent_messages():
     cursor = mydb.cursor(dictionary=True)
     cursor.execute("SELECT * FROM messages WHERE source_name = %s ORDER BY date DESC", (username,))
     sent_messages = cursor.fetchall()
-
     return render_template('sent_messages.html', sent_messages=sent_messages)
 
 
