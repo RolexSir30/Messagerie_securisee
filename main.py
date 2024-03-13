@@ -1,14 +1,12 @@
 # This is a sample Python script.
 # Press Maj+F10 to execute it or replace it with your code.
 # Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
-import cursor
-
-from flask_bcrypt import Bcrypt
-import mysql.connector
-from flask import Flask, render_template, request, session, redirect, url_for
 
 import os
 
+import mysql.connector
+from flask import Flask, render_template, request, session, redirect, url_for
+from flask_bcrypt import Bcrypt
 from werkzeug.utils import secure_filename
 
 app = Flask(__name__)

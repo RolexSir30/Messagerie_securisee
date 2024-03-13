@@ -3,9 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/static/index.css">
+    <script src="{{ url_for('static', filename='index.js') }}"></script>
     <title>Profile</title>
 </head>
 <body>
+{% block navbar %}
+        {% include 'navbar.html' %}
+    {% endblock %}
+<div class="content">
 <h1>My Profile</h1>
 {% if user.profile_picture %}
 <img src="{{ url_for('static', filename='profile_pictures/' + user.profile_picture) }}" alt="Profile Picture"
@@ -22,5 +28,6 @@
 
 
 <a href="{{ url_for('edit_profile') }}">Edit Profile</a>
+    </div>
 </body>
 </html>
