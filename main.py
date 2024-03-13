@@ -1,4 +1,5 @@
 import os
+
 import mysql.connector
 import requests
 from cryptography.hazmat.backends import default_backend
@@ -8,8 +9,10 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.asymmetric.padding import MGF1, OAEP
 from flask import Flask, render_template, request, session, redirect, url_for, abort
 from flask_bcrypt import Bcrypt
-from flask_wtf import RecaptchaField
 from werkzeug.utils import secure_filename
+import smtplib
+from email.mime.text import MIMEText
+from random import randint
 
 
 app = Flask(__name__)
@@ -18,8 +21,8 @@ bcrypt = Bcrypt(app)
 mydb = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="JEEeshop2023",
-    database="webapp"
+    password="cytech",
+    database="projets2_schema"
 )
 
 UPLOAD_FOLDER = 'static/profile_pictures'
@@ -27,7 +30,6 @@ ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 if not os.path.exists(app.config['UPLOAD_FOLDER']):
     os.makedirs(app.config['UPLOAD_FOLDER'])
-
 
 SITE_KEY = '6LdyzZcpAAAAAIsJkZRMxiX3tC4SD4RM3-3llTOB'
 SECRET_KEY = '6LdyzZcpAAAAANEn7bG4PjJagaCLARiKHg1BOdsg'
@@ -55,7 +57,8 @@ def generate_rsa_key_pair():
 
 def allowed_file(filename):
     return '.' in filename and \
-           filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+        filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
 
 @app.route("/")
 def bonjour():
@@ -96,39 +99,77 @@ def register():
     return render_template("login.html")
 
 
-@app.route("/login", methods=["GET","POST"])
+@app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
         return render_template("login.html", site_key=SITE_KEY)
-    secret_response = request.form['g-recaptcha-response']
-    verify_response = requests.post(url=f'{VERIFY_URL}?secret={SECRET_KEY}&response={secret_response}').json()
-    if verify_response['success'] == False or verify_response['score'] < 0.5:                           #VERIFICAITON CAPTCHA
-        abort(401)
+
     data = request.form
     username = data['username']
     password = data['password']
     cursor = mydb.cursor(dictionary=True)
-    cursor.execute("SELECT password, private_key FROM user WHERE name = %s", (username,))
+    cursor.execute("SELECT iduser, password, private_key, mail FROM user WHERE name = %s", (username,))
     user_data = cursor.fetchone()
 
     if user_data:
         real_password_hash = user_data['password']
         private_key_pem = user_data['private_key']
+        user_email = user_data['mail']
+        user_id = user_data['iduser']  # Récupérer l'ID de l'utilisateur depuis la base de données
 
         if bcrypt.check_password_hash(real_password_hash, password):
             session['logged_in'] = True
             session['username'] = username
             session['private_key'] = private_key_pem
-            cursor.execute("SELECT iduser FROM user WHERE name = %s", (username,))
-            user_id = cursor.fetchone()
-            session['user_id'] = user_id
-            return redirect(url_for('inbox'))
+            session['user_id'] = user_id  # Définir la clé 'user_id' dans la session
+
+            # Générer et envoyer le code de vérification par e-mail
+            verification_code = str(randint(100000, 999999))
+            send_verification_email(user_email, verification_code)
+
+            # Stocker le code de vérification dans la session
+            session['verification_code'] = verification_code
+
+            return render_template("verify_email.html")
         else:
             error = 'Mot de passe incorrect. Veuillez réessayer.'
             return render_template('login.html', error=error)
     else:
         error = "L'utilisateur n'existe pas. Veuillez vous inscrire."
         return render_template('login.html', error=error)
+
+
+def send_verification_email(recipient_email, verification_code):
+    sender_email = 'oneoclockqimj@outlook.fr'
+    smtp_server = 'smtp.office365.com'
+    smtp_port = 587
+    smtp_username = 'oneoclockqimj@outlook.fr'
+    smtp_password = 'projetjee2023'
+
+    msg = MIMEText(f"Votre code de vérification est : {verification_code}")
+    msg['Subject'] = 'Code de vérification'
+    msg['From'] = sender_email
+    msg['To'] = recipient_email
+
+    try:
+        with smtplib.SMTP(smtp_server, smtp_port) as server:
+            server.starttls()
+            server.login(smtp_username, smtp_password)
+            server.sendmail(sender_email, recipient_email, msg.as_string())
+    except Exception as e:
+        print("Error sending verification email:", e)
+
+
+@app.route("/verify_email", methods=["POST"])
+def verify_email():
+    entered_code = request.form['verification_code']
+    if 'verification_code' in session:
+        stored_code = session['verification_code']
+        if entered_code == stored_code:
+            session['logged_in'] = True
+            del session['verification_code']  # Supprimer le code de vérification de la session
+            return redirect(url_for('inbox'))
+    return render_template("verify_email.html", error="Code de vérification incorrect. Veuillez réessayer.")
 
 
 def load_public_key(public_key_pem):
@@ -172,7 +213,7 @@ def send_message():
 
     if request.method == 'POST':
         data = request.form
-        source = session['user_id']
+        source = session['user_id']  # Accéder à l'ID de l'utilisateur dans la session
         username = session['username']
         destination_name = data['destination']
         topic = data['object']
@@ -201,7 +242,7 @@ def send_message():
 
             cursor.execute(
                 "INSERT INTO messages (source, source_name, destination, destination_name, date, object, message) VALUES (%s, %s, %s, %s, NOW(), %s, %s)",
-                (source['iduser'], username, destination_id, destination_name, topic, encrypted_message_hex))
+                (source, username, destination_id, destination_name, topic, encrypted_message_hex))
             mydb.commit()
             return redirect(url_for('inbox'))
         else:
@@ -212,19 +253,23 @@ def send_message():
     return render_template('send_message.html')
 
 
-
 @app.route("/inbox", methods=["GET"])
 def inbox():
     if 'logged_in' not in session:
         return redirect(url_for('login'))
 
+    id_user = session.get('user_id')  # Récupérer l'ID de l'utilisateur depuis la session
+    if id_user is None:
+
+        return redirect(url_for('login'))
+
     username = session['username']
-    id_user = session['user_id']['iduser']
     cursor = mydb.cursor(dictionary=True)
     cursor.execute("SELECT * FROM messages WHERE destination = %s ORDER BY date DESC", (id_user,))
     messages = cursor.fetchall()
 
     return render_template('inbox.html', messages=messages)
+
 
 
 @app.route("/message_details/<int:message_id>")
@@ -252,8 +297,6 @@ def message_details(message_id):
         return render_template('unauthorized.html')
 
 
-
-
 @app.route("/sent_messages")
 def sent_messages():
     if 'logged_in' not in session:
@@ -275,13 +318,14 @@ def home():
         return redirect(url_for('login'))
 
 
+
 @app.route('/logout', methods=["GET", "POST"])
 def logout():
     session.pop('logged_in', None)
     session.pop('username', None)
     session.pop('private_key', None)
+    session.pop('user_id', None)
     return redirect(url_for('login'))
-
 
 @app.route("/filter_messages/<username>")
 def filter_messages(username):
