@@ -1,13 +1,18 @@
-# This is a sample Python script.
-# Press Maj+F10 to execute it or replace it with your code.
-# Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
-
 import os
-
 import mysql.connector
+import json
 from flask import Flask, render_template, request, session, redirect, url_for
 from flask_bcrypt import Bcrypt
 from werkzeug.utils import secure_filename
+from cryptography.hazmat.backends import default_backend
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.padding import OAEP, MGF1
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives import padding
+
+
+
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
@@ -15,8 +20,8 @@ bcrypt = Bcrypt(app)
 mydb = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="JEEeshop2023",
-    database="webapp"
+    password="cytech",
+    database="projets2_schema"
 )
 UPLOAD_FOLDER = 'static/profile_pictures'
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
@@ -24,41 +29,67 @@ app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 if not os.path.exists(app.config['UPLOAD_FOLDER']):
     os.makedirs(app.config['UPLOAD_FOLDER'])
 
+def generate_rsa_key_pair():
+    private_key = rsa.generate_private_key(
+        public_exponent=65537,
+        key_size=2048,
+        backend=default_backend()
+    )
+    private_key_pem = private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption()
+    )
+    public_key = private_key.public_key()
+    public_key_pem = public_key.public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    return private_key_pem, public_key_pem
+
 
 def allowed_file(filename):
     return '.' in filename and \
            filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
-
 
 @app.route("/")
 def bonjour():
     return render_template("index.html")
 
 
-@app.route("/register",methods=["GET","POST"])
+@app.route("/register", methods=["GET", "POST"])
 def register():
     if 'logged_in' in session:
         return redirect(url_for('home'))
+
     if request.method == "GET":
         return render_template("register.html")
+
     data = request.form
     cursor = mydb.cursor()
-    cursor.execute("SELECT * FROM user where name=%s",(data["username"],))
+    cursor.execute("SELECT * FROM user where name=%s", (data["username"],))
     if cursor.rowcount != 0:
         return render_template("index.html")
     cursor.fetchall()
-    cursor.execute("SELECT * FROM user where mail=%s",(data["email"],))
+    cursor.execute("SELECT * FROM user where mail=%s", (data["email"],))
     if cursor.rowcount != 0:
         return render_template("index.html")
     cursor.fetchall()
-    cursor.execute("SELECT * FROM user where phone=%s",(data["phone"],))
+    cursor.execute("SELECT * FROM user where phone=%s", (data["phone"],))
     if cursor.rowcount != 0:
         return render_template("index.html")
     cursor.fetchall()
+
     hashed_password = bcrypt.generate_password_hash(data["password"]).decode('utf-8')
-    cursor.execute("INSERT INTO user(name, password, mail, phone) VALUES (%s, %s, %s, %s);", (data["username"], hashed_password, data["email"], data["phone"],))
+    private_key_pem, public_key_pem = generate_rsa_key_pair()
+
+    cursor.execute(
+        "INSERT INTO user(name, password, mail, phone, private_key, public_key) VALUES (%s, %s, %s, %s, %s, %s);",
+        (data["username"], hashed_password, data["email"], data["phone"], private_key_pem, public_key_pem))
+
     mydb.commit()
     return render_template("login.html")
+
 
 @app.route("/login", methods=["GET","POST"])
 def login():
@@ -69,19 +100,18 @@ def login():
         username = data['username']
         password = data['password']
         cursor = mydb.cursor(dictionary=True)
-        cursor.execute("SELECT password FROM user WHERE name = %s", (username,))
-        hashed_pwd = cursor.fetchone()
-        real_password_hash = hashed_pwd['password']
-        if hashed_pwd:
-            # Vérifiez si le mot de passe haché correspond au mot de passe entré
+        cursor.execute("SELECT password, private_key FROM user WHERE name = %s", (username,))
+        user_data = cursor.fetchone()
+        if user_data:
+            real_password_hash = user_data['password']
+            private_key_pem = user_data['private_key']
             if bcrypt.check_password_hash(real_password_hash, password):
                 session['logged_in'] = True
                 session['username'] = username
-                # Exécutez la requête pour obtenir l'ID de l'utilisateur
+                session['private_key'] = private_key_pem
                 cursor.execute("SELECT iduser FROM user WHERE name = %s", (username,))
-                user_id = cursor.fetchone()  # Obtenez le premier élément de la première ligne
-                session['user_id'] = user_id  # Stockez l'ID de l'utilisateur dans la session
-                print(user_id)  # Vérifiez l'ID de l'utilisateur
+                user_id = cursor.fetchone()
+                session['user_id'] = user_id
                 return redirect(url_for('inbox'))
             else:
                 error = 'Mot de passe incorrect. Veuillez réessayer.'
@@ -92,7 +122,46 @@ def login():
     else:
         return render_template('register.html')
 
-@app.route("/send_message", methods=["GET","POST"])
+def load_public_key(public_key_pem):
+    if public_key_pem is None:
+        return None
+    return serialization.load_pem_public_key(public_key_pem.encode('utf-8'), backend=default_backend())
+
+#
+# Chiffrer un message avec une clé publique RSA
+def encrypt_message_with_public_key(message, public_key):
+    encrypted_message = public_key.encrypt(
+        message.encode(),
+        OAEP(
+            mgf=MGF1(algorithm=hashes.SHA256()),
+            algorithm=hashes.SHA256(),
+            label=None
+        )
+    )
+    return encrypted_message
+
+
+
+# Déchiffrer un message avec une clé privée RSA
+def decrypt_message_with_private_key(encrypted_message, private_key):
+    # Décoder la clé privée si elle est en format PEM
+    if isinstance(private_key, str):
+        private_key = serialization.load_pem_private_key(private_key.encode(), password=None)
+
+    # Décrypter le message avec un padding spécifié (par exemple, OAEP)
+    decrypted_message = private_key.decrypt(
+        encrypted_message,
+        padding.OAEP(
+            mgf=padding.MGF1(algorithm=hashes.SHA256()),
+            algorithm=hashes.SHA256(),
+            label=None
+        )
+    )
+
+    return decrypted_message.decode()
+
+
+@app.route("/send_message", methods=["GET", "POST"])
 def send_message():
     if 'logged_in' not in session:
         return redirect(url_for('login'))
@@ -103,40 +172,63 @@ def send_message():
         username = session['username']
         destination_name = data['destination']
         topic = data['object']
+        message = data['message']
+
         cursor = mydb.cursor(dictionary=True)
-        cursor.execute("SELECT iduser FROM user WHERE name = %s", (destination_name,))
+        cursor.execute("SELECT iduser, public_key FROM user WHERE name = %s", (destination_name,))
         destination_row = cursor.fetchone()
 
-        if destination_row is not None:  # Vérifiez si un utilisateur avec ce nom existe
+        if destination_row is not None:
             destination_id = destination_row['iduser']
-            message = data['message']
-            cursor2 = mydb.cursor()
-            dict = source
-            source_id = dict['iduser']
-            cursor2.execute("INSERT INTO messages (source,source_name, destination, destination_name, date, object, message) VALUES (%s, %s, %s,%s, NOW(),%s, %s)",
-                            (source_id, username, destination_id, destination_name, topic,message))
+            destination_public_key_pem = destination_row['public_key']
+
+            # Vérifier si la clé publique du destinataire est valide
+            if destination_public_key_pem is None:
+                error_message = f"La clé publique du destinataire '{destination_name}' est manquante."
+                return render_template('send_message.html', error=error_message)
+
+            destination_public_key = load_public_key(destination_public_key_pem)
+
+            # Chiffrer le message avec la clé publique du destinataire
+            encrypted_message = encrypt_message_with_public_key(message, destination_public_key)
+
+            # Convertir le message chiffré en une chaîne hexadécimale
+            encrypted_message_hex = encrypted_message.hex()
+
+            cursor.execute("INSERT INTO messages (source, source_name, destination, destination_name, date, object, message) VALUES (%s, %s, %s, %s, NOW(), %s, %s)",
+                            (source['iduser'], username, destination_id, destination_name, topic, encrypted_message_hex))
             mydb.commit()
             return redirect(url_for('inbox'))
         else:
-            # Gérer le cas où aucun utilisateur avec ce nom n'a été trouvé
             error_message = f"Destination user '{destination_name}' not found."
             return render_template('send_message.html', error=error_message)
+
+    # Si la méthode n'est pas POST, afficher simplement le formulaire de nouveau message
     return render_template('send_message.html')
 
 
-@app.route("/inbox",methods=["GET","POST"])
+
+@app.route("/inbox", methods=["GET"])
 def inbox():
-    if 'username' not in session:
+    if 'logged_in' not in session:
         return redirect(url_for('login'))
-    username = session['username']  # Utilisez le nom d'utilisateur stocké dans la session
-    id_user = session['user_id']
+
+    username = session['username']
+    id_user = session['user_id']['iduser']  # Récupérer l'ID de l'utilisateur
     cursor = mydb.cursor(dictionary=True)
-    dict = session['user_id']
-    destination_id = dict['iduser']
-    cursor.execute("SELECT * FROM messages WHERE destination = %s ORDER BY date DESC", (destination_id,))
+    cursor.execute("SELECT * FROM messages WHERE destination = %s ORDER BY date DESC", (id_user,))
     messages = cursor.fetchall()
 
-    return render_template('inbox.html', messages=messages)
+    # Déchiffrer les messages avec la clé privée de l'utilisateur
+    private_key_pem = session['private_key']
+    private_key_pem_bytes = private_key_pem.encode('utf-8')
+    private_key = serialization.load_pem_private_key(private_key_pem_bytes, password=None, backend=default_backend())
+    decrypted_messages = []
+    for message in messages:
+        decrypted_message = decrypt_message_with_private_key(message['message'], private_key)  # Utiliser message['message'] au lieu de message
+        decrypted_messages.append(decrypted_message)
+
+    return render_template('inbox.html', messages=decrypted_messages)
 
 @app.route("/message_details/<int:message_id>")
 def message_details(message_id):
@@ -149,11 +241,19 @@ def message_details(message_id):
     message = cursor.fetchone()
 
     if message:
-        # L'utilisateur est autorisé à voir ce message
+        # Déchiffrer le message avec la clé privée de l'utilisateur
+        private_key_pem = session['private_key']
+        private_key_pem_bytes = private_key_pem.encode('utf-8')
+        private_key = serialization.load_pem_private_key(private_key_pem_bytes, password=None, backend=default_backend())
+        decrypted_message = decrypt_message_with_private_key(message['message'], private_key)
+
+        # Remplacer le message chiffré par le message déchiffré dans le dictionnaire message
+        message['message'] = decrypted_message
+
         return render_template('message_details.html', message=message)
     else:
-        # Redirigez l'utilisateur vers une page d'erreur ou une autre page appropriée
         return render_template('unauthorized.html')
+
 
 @app.route("/sent_messages")
 def sent_messages():
@@ -179,6 +279,7 @@ def home():
 def logout():
     session.pop('logged_in', None)
     session.pop('username', None)
+    session.pop('private_key', None)
     return redirect(url_for('login'))
 
 @app.route("/filter_messages/<username>")
@@ -191,7 +292,6 @@ def filter_messages(username):
     filtered_messages = cursor.fetchall()
 
     return render_template('inbox.html', messages=filtered_messages)
-
 @app.route("/filter_messages2/<username>")
 def filter_messages2(username):
     if 'username' not in session:
@@ -201,27 +301,27 @@ def filter_messages2(username):
     filtered_messages2 = cursor.fetchall()
     return render_template('sent_messages.html', sent_messages=filtered_messages2)
 
-@app.route("/profile")
+@app.route("/profile", methods=["GET", "POST"])
 def profile():
     if 'logged_in' not in session:
         return redirect(url_for('login'))
-    username = session['username']
-    cursor = mydb.cursor(dictionary=True)
     if request.method == "POST":
         data = request.form
+        cursor = mydb.cursor(dictionary=True)
         cursor.execute("UPDATE user SET name=%s, mail=%s, phone=%s WHERE name=%s",
-                       (data["username"], data["email"], data["phone"], username))
+                       (data["username"], data["email"], data["phone"], session['username']))
         mydb.commit()
         cursor.close()
         session['username'] = data["username"]
         return redirect(url_for('profile'))
 
+    username = session['username']
+    cursor = mydb.cursor(dictionary=True)
     cursor.execute("SELECT * FROM user WHERE name = %s", (username,))
     user_info = cursor.fetchone()
     cursor.close()
 
     return render_template("profile.html", user=user_info)
-
 @app.route("/edit_profile", methods=["GET", "POST"])
 def edit_profile():
     if 'logged_in' not in session:
@@ -252,6 +352,11 @@ def edit_profile():
             cursor.execute("UPDATE user SET password=%s WHERE name=%s",
                            (hashed_password, username))
 
+        if 'new_private_key' in data:
+            private_key_pem, _ = generate_rsa_key_pair()
+            cursor.execute("UPDATE user SET private_key=%s WHERE name=%s",
+                           (private_key_pem, username))
+
         mydb.commit()
         session['username'] = data["username"]
         cursor.close()
@@ -263,8 +368,5 @@ def edit_profile():
 
     return render_template("edit_profile.html", user=user_info)
 
-
 if __name__ == '__main__':
     app.run(debug=True)
-
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
