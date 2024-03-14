@@ -4,9 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vérification par e-mail</title>
-      <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="/static/index.css">
 </head>
 <body>
+<div class="content">
+    <div class="basic-container">
     <h1>Vérification par e-mail</h1>
     <p>Veuillez saisir le code de vérification envoyé à votre adresse e-mail :</p>
     <form action="/verify_email" method="post">
@@ -16,5 +18,7 @@
     {% if error %}
         <p style="color: red;">{{ error }}</p>
     {% endif %}
+        </div>
+    </div>
 </body>
 </html>

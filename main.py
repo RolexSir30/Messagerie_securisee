@@ -1,5 +1,4 @@
 import os
-
 import mysql.connector
 import requests
 from cryptography.hazmat.backends import default_backend
@@ -13,9 +12,6 @@ from werkzeug.utils import secure_filename
 import smtplib
 from email.mime.text import MIMEText
 from random import randint
-from datetime import datetime, timedelta
-import pytz
-from datetime import datetime
 import pytz
 from datetime import datetime, timedelta
 import mysql.connector
@@ -27,8 +23,12 @@ bcrypt = Bcrypt(app)
 mydb = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="cytech",
-    database="projets2_schema"
+    password="JEEeshop2023",
+    database="webapp"
+    #host="localhost",
+    #user="root",
+    #password="JEEeshop2023",
+    #database="webapp"
 )
 
 UPLOAD_FOLDER = 'static/profile_pictures'
@@ -102,14 +102,17 @@ def register():
         (data["username"], hashed_password, data["email"], data["phone"], private_key_pem, public_key_pem))
 
     mydb.commit()
-    return render_template("login.html")
+    return redirect(url_for('login'))
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
         return render_template("login.html", site_key=SITE_KEY)
-
+    secret_response = request.form['g-recaptcha-response']
+    verify_response = requests.post(url=f'{VERIFY_URL}?secret={SECRET_KEY}&response={secret_response}').json()
+    if verify_response['success'] == False or verify_response['score'] < 0.5:
+        abort(401)
     data = request.form
     username = data['username']
     password = data['password']
@@ -117,7 +120,6 @@ def login():
     cursor.execute("SELECT iduser, password, private_key, mail, last_verification_time FROM user WHERE name = %s",
                    (username,))
     user_data = cursor.fetchone()
-
     if user_data:
         real_password_hash = user_data['password']
         private_key_pem = user_data['private_key']
@@ -126,7 +128,7 @@ def login():
         last_verification_time = user_data['last_verification_time']  # Récupérer le dernier temps de vérification
 
         # Vérifier si la dernière vérification a eu lieu il y a plus d'une heure
-        if last_verification_time is None or datetime.now(pytz.utc) - last_verification_time.astimezone(pytz.utc) > timedelta(hours=1):
+        if last_verification_time is None or datetime.now(pytz.utc) - last_verification_time.astimezone(pytz.utc) > timedelta(hours=2):
             if bcrypt.check_password_hash(real_password_hash, password):
                 session['logged_in'] = True
                 session['username'] = username
@@ -232,7 +234,6 @@ def decrypt_message_with_private_key(encrypted_message_hex, key):
 def send_message():
     if 'logged_in' not in session:
         return redirect(url_for('login'))
-
     if request.method == 'POST':
         data = request.form
         source = session['user_id']  # Accéder à l'ID de l'utilisateur dans la session
@@ -240,11 +241,9 @@ def send_message():
         destination_name = data['destination']
         topic = data['object']
         message = data['message']
-
         cursor = mydb.cursor(dictionary=True)
         cursor.execute("SELECT iduser, public_key FROM user WHERE name = %s", (destination_name,))
         destination_row = cursor.fetchone()
-
         if destination_row:
             destination_id = destination_row['iduser']
             destination_public_key_pem = destination_row['public_key']
@@ -268,7 +267,7 @@ def send_message():
             mydb.commit()
             return redirect(url_for('inbox'))
         else:
-            error_message = f"Destination user '{destination_name}' not found."
+            error_message = f"User '{destination_name}' not found."
             return render_template('send_message.html', error=error_message)
 
     # Si la méthode n'est pas POST, afficher simplement le formulaire de nouveau message
