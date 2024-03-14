@@ -24,7 +24,7 @@
         <td>
             <form action="{{ url_for('message_details') }}" method="post">
                 <input type="hidden" name="message_id" value="{{ message.idmessages }}">
-                <a href="#" class="object-link" onclick="filterMessages('{{ message.destination_name }}')">{{ message.destination_name }}</a>
+                <a href="#" class="object-link" onclick="filterMessages2('{{ message.destination_name }}')">{{ message.destination_name }}</a>
             </form>
         </td>
         <td>
