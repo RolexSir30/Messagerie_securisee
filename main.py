@@ -13,7 +13,13 @@ from werkzeug.utils import secure_filename
 import smtplib
 from email.mime.text import MIMEText
 from random import randint
-
+from datetime import datetime, timedelta
+import pytz
+from datetime import datetime
+import pytz
+from datetime import datetime, timedelta
+import mysql.connector
+from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
@@ -108,7 +114,8 @@ def login():
     username = data['username']
     password = data['password']
     cursor = mydb.cursor(dictionary=True)
-    cursor.execute("SELECT iduser, password, private_key, mail FROM user WHERE name = %s", (username,))
+    cursor.execute("SELECT iduser, password, private_key, mail, last_verification_time FROM user WHERE name = %s",
+                   (username,))
     user_data = cursor.fetchone()
 
     if user_data:
@@ -116,28 +123,42 @@ def login():
         private_key_pem = user_data['private_key']
         user_email = user_data['mail']
         user_id = user_data['iduser']  # Récupérer l'ID de l'utilisateur depuis la base de données
+        last_verification_time = user_data['last_verification_time']  # Récupérer le dernier temps de vérification
 
-        if bcrypt.check_password_hash(real_password_hash, password):
+        # Vérifier si la dernière vérification a eu lieu il y a plus d'une heure
+        if last_verification_time is None or datetime.now(pytz.utc) - last_verification_time.astimezone(pytz.utc) > timedelta(hours=1):
+            if bcrypt.check_password_hash(real_password_hash, password):
+                session['logged_in'] = True
+                session['username'] = username
+                session['private_key'] = private_key_pem
+                session['user_id'] = user_id  # Définir la clé 'user_id' dans la session
+
+                # Générer et envoyer le code de vérification par e-mail
+                verification_code = str(randint(100000, 999999))
+                send_verification_email(user_email, verification_code)
+
+                # Stocker le code de vérification dans la session
+                session['verification_code'] = verification_code
+
+                # Mettre à jour le temps de dernière vérification dans la base de données
+                cursor.execute("UPDATE user SET last_verification_time = %s WHERE name = %s",
+                               (datetime.now(pytz.utc), username))
+                mydb.commit()
+
+                return render_template("verify_email.html")
+            else:
+                error = 'Mot de passe incorrect. Veuillez réessayer.'
+                return render_template('login.html', error=error)
+        else:
+            # Si la dernière vérification a eu lieu il y a moins d'une heure, passer directement à l'inbox
             session['logged_in'] = True
             session['username'] = username
             session['private_key'] = private_key_pem
             session['user_id'] = user_id  # Définir la clé 'user_id' dans la session
-
-            # Générer et envoyer le code de vérification par e-mail
-            verification_code = str(randint(100000, 999999))
-            send_verification_email(user_email, verification_code)
-
-            # Stocker le code de vérification dans la session
-            session['verification_code'] = verification_code
-
-            return render_template("verify_email.html")
-        else:
-            error = 'Mot de passe incorrect. Veuillez réessayer.'
-            return render_template('login.html', error=error)
+            return redirect(url_for('inbox'))
     else:
         error = "L'utilisateur n'existe pas. Veuillez vous inscrire."
         return render_template('login.html', error=error)
-
 
 def send_verification_email(recipient_email, verification_code):
     sender_email = 'oneoclockqimj@outlook.fr'
@@ -206,6 +227,7 @@ def decrypt_message_with_private_key(encrypted_message_hex, key):
         print("Decryption error:", e)
         return None
 
+
 @app.route("/send_message", methods=["GET", "POST"])
 def send_message():
     if 'logged_in' not in session:
@@ -260,7 +282,6 @@ def inbox():
 
     id_user = session.get('user_id')  # Récupérer l'ID de l'utilisateur depuis la session
     if id_user is None:
-
         return redirect(url_for('login'))
 
     username = session['username']
@@ -269,7 +290,6 @@ def inbox():
     messages = cursor.fetchall()
 
     return render_template('inbox.html', messages=messages)
-
 
 
 @app.route("/message_details/<int:message_id>")
@@ -318,7 +338,6 @@ def home():
         return redirect(url_for('login'))
 
 
-
 @app.route('/logout', methods=["GET", "POST"])
 def logout():
     session.pop('logged_in', None)
@@ -326,6 +345,7 @@ def logout():
     session.pop('private_key', None)
     session.pop('user_id', None)
     return redirect(url_for('login'))
+
 
 @app.route("/filter_messages/<username>")
 def filter_messages(username):
