@@ -295,30 +295,64 @@ def inbox():
 def message_details():
     if 'logged_in' not in session:
         return redirect(url_for('login'))
-
     message_id = request.form.get('message_id')
     if not message_id:
         return render_template('error.html', error='Message ID is missing')
-
     username = session['username']
     cursor = mydb.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM messages WHERE idmessages = %s AND (source_name = %s OR destination_name = %s)",
-                   (message_id, username, username))
+    cursor.execute("SELECT * FROM messages WHERE idmessages = %s", (message_id,))
     message = cursor.fetchone()
-
     if message:
-        private_key_pem = session['private_key']
-        private_key_pem_bytes = private_key_pem.encode('utf-8')
+        source_name = message['source_name']
+        destination_name = message['destination_name']
+        # Récupérer la clé privée du destinataire
+        cursor.execute("SELECT private_key FROM user WHERE name = %s", (destination_name,))
+        recipient_private_key_pem = cursor.fetchone()['private_key']
+        # Vérifier si l'utilisateur actuel est le destinataire du message
+        private_key_pem_bytes = recipient_private_key_pem.encode('utf-8')
         private_key = serialization.load_pem_private_key(private_key_pem_bytes, password=None,
-                                                         backend=default_backend())
+                                                             backend=default_backend())
         decrypted_message = decrypt_message_with_private_key(message['message'], private_key)
 
-        message['message'] = decrypted_message
+        if decrypted_message:
+            message['message'] = decrypted_message
+            return render_template('message_details.html', message=message)
+        else:
+            return render_template('error.html', error='Failed to decrypt message')
 
-        return render_template('message_details.html', message=message)
     else:
         return render_template('unauthorized.html')
 
+#*
+#
+# @app.route("/message_details", methods=["POST"])
+# def message_details():
+#     if 'logged_in' not in session:
+#         return redirect(url_for('login'))
+#
+#     message_id = request.form.get('message_id')
+#     if not message_id:
+#         return render_template('error.html', error='Message ID is missing')
+#
+#     username = session['username']
+#     cursor = mydb.cursor(dictionary=True)
+#     cursor.execute("SELECT * FROM messages WHERE idmessages = %s AND (source_name = %s OR destination_name = %s)",
+#                    (message_id, username, username))
+#     message = cursor.fetchone()
+#
+#     if message:
+#         private_key_pem = session['private_key']
+#         private_key_pem_bytes = private_key_pem.encode('utf-8')
+#         private_key = serialization.load_pem_private_key(private_key_pem_bytes, password=None,
+#                                                          backend=default_backend())
+#         decrypted_message = decrypt_message_with_private_key(message['message'], private_key)
+#
+#         message['message'] = decrypted_message
+#
+#         return render_template('message_details.html', message=message)
+#     else:
+#         return render_template('unauthorized.html')
+# *#
 
 @app.route("/sent_messages", methods=["GET", "POST"])
 def sent_messages():
