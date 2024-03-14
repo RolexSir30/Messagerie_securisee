@@ -14,18 +14,39 @@
     <br> <br> <br> <br>
     <h1 style="text-align:center">Inbox</h1>
     <table>
-        <tr>
-            <th>From</th>
-            <th>Object</th>
-            <th>Date</th>
-        </tr>
-        {% for message in messages %}
-        <tr>
-            <td><a href="#" onclick="filterMessages('{{ message.source_name }}')"><div class="object-link">{{ message.source_name }}</div></a></td>
-            <td><a href="{{ url_for('message_details', message_id=message.idmessages) }}"><div class="object-link">{{ message.object }}</div></a></td>
-            <td><a href="{{ url_for('message_details', message_id=message.idmessages) }}">{{ message.date }}</a></td>
-        </tr>
-        {% endfor %}
-    </table>
+    <tr>
+        <th>From</th>
+        <th>Object</th>
+        <th>Date</th>
+    </tr>
+    {% for message in messages %}
+    <tr>
+        <td>
+            <form action="{{ url_for('message_details') }}" method="post">
+                <input type="hidden" name="message_id" value="{{ message.idmessages }}">
+                <a href="#" class="object-link" onclick="filterMessages('{{ message.source_name }}')">{{ message.source_name }}</a>
+            </form>
+        </td>
+        <td>
+            <form action="{{ url_for('message_details') }}" method="post">
+                <input type="hidden" name="message_id" value="{{ message.idmessages }}">
+                <a class="object-link" onclick="this.parentNode.submit(); return false;" href="#">{{ message.object }}</a>
+            </form>
+        </td>
+        <td>
+            <form action="{{ url_for('message_details') }}" method="post">
+                <input type="hidden" name="message_id" value="{{ message.idmessages }}">
+                <a href="#" class="object-link" onclick="this.parentNode.submit(); return false;">{{ message.date }}</a>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+
+
+
+
+
+
 </body>
 </html>

@@ -178,3 +178,11 @@ td:nth-child(2):hover::after {
 .message-content p {
     margin: 5px 0;
 }
+
+.object-link {
+    display: block; /* Permet au lien de remplir toute la cellule */
+    text-decoration: none; /* Supprime les soulignements par défaut des liens */
+    color: inherit; /* Utilise la couleur de texte héritée */
+    cursor: pointer; /* Change le curseur au survol pour indiquer que c'est cliquable */
+    padding: 5px; /* Ajoute un espacement pour améliorer l'ergonomie */
+}

@@ -291,10 +291,14 @@ def inbox():
     return render_template('inbox.html', messages=messages)
 
 
-@app.route("/message_details/<int:message_id>")
-def message_details(message_id):
+@app.route("/message_details", methods=["POST"])
+def message_details():
     if 'logged_in' not in session:
         return redirect(url_for('login'))
+
+    message_id = request.form.get('message_id')
+    if not message_id:
+        return render_template('error.html', error='Message ID is missing')
 
     username = session['username']
     cursor = mydb.cursor(dictionary=True)
@@ -316,7 +320,7 @@ def message_details(message_id):
         return render_template('unauthorized.html')
 
 
-@app.route("/sent_messages")
+@app.route("/sent_messages", methods=["GET", "POST"])
 def sent_messages():
     if 'logged_in' not in session:
         return redirect(url_for('login'))
@@ -350,9 +354,8 @@ def logout():
 def filter_messages(username):
     if 'username' not in session:
         return redirect(url_for('login'))
-
     cursor = mydb.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM messages WHERE source_name = %s ORDER BY date DESC", (username,))
+    cursor.execute("SELECT * FROM messages WHERE source_name = %s AND destination_name = %s ORDER BY date DESC", (username, session['username']))
     filtered_messages = cursor.fetchall()
 
     return render_template('inbox.html', messages=filtered_messages)
@@ -363,7 +366,7 @@ def filter_messages2(username):
     if 'username' not in session:
         return redirect(url_for('login'))
     cursor = mydb.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM messages WHERE destination_name = %s ORDER BY date DESC", (username,))
+    cursor.execute("SELECT * FROM messages WHERE destination_name = %s and source_name = %s ORDER BY date DESC", (username, session['username']))
     filtered_messages2 = cursor.fetchall()
     return render_template('sent_messages.html', sent_messages=filtered_messages2)
 
