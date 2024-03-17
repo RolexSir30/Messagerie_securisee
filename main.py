@@ -1,6 +1,8 @@
 import os
 import mysql.connector
 import requests
+from dotenv import load_dotenv
+from cryptography.fernet import Fernet
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives import serialization
@@ -17,14 +19,15 @@ from datetime import datetime, timedelta
 import mysql.connector
 from flask import Flask, request, jsonify
 
+load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
 bcrypt = Bcrypt(app)
 mydb = mysql.connector.connect(
-    host="localhost",
-    user="root",
-    password="JEEeshop2023",
-    database="webapp"
+    host=os.environ.get("DB_HOST"),
+    user=os.environ.get("DB_USER"),
+    password=os.environ.get("DB_PASS"),
+    database="python_schema"
     #host="localhost",
     #user="root",
     #password="JEEeshop2023",
@@ -42,24 +45,48 @@ SECRET_KEY = '6LdyzZcpAAAAANEn7bG4PjJagaCLARiKHg1BOdsg'
 VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify'
 
 
+def load_fernet_key():
+    key = os.environ.get("FERNET_KEY")
+    if not key:
+        raise ValueError("Missing FERNET_KEY environment variable")
+    return key.encode()
+
+
 def generate_rsa_key_pair():
+    # Charge notre clé fernet
+    fernet_key = load_fernet_key()
+    fernet = Fernet(fernet_key)
+
     private_key = rsa.generate_private_key(
         public_exponent=65537,
         key_size=2048,
         backend=default_backend()
     )
+
+    # Serialise la clé privée sans l'encryption
     private_key_pem = private_key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
         encryption_algorithm=serialization.NoEncryption()
     )
+
+    # Crypte la clé privé avec la clé fernet
+    encrypted_private_key_pem = fernet.encrypt(private_key_pem)
+
     public_key = private_key.public_key()
     public_key_pem = public_key.public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo
     )
-    return private_key_pem, public_key_pem
 
+    # On retourne la clé privée cryptée et la clé public sans encryption
+    return encrypted_private_key_pem, public_key_pem
+
+def decrypt_private_key(encrypted_private_key_pem):
+    fernet_key = load_fernet_key()
+    fernet = Fernet(fernet_key)
+    decrypted_private_key_pem = fernet.decrypt(encrypted_private_key_pem)
+    return decrypted_private_key_pem
 
 def allowed_file(filename):
     return '.' in filename and \
@@ -305,13 +332,20 @@ def message_details():
     if message:
         source_name = message['source_name']
         destination_name = message['destination_name']
-        # Récupérer la clé privée du destinataire
+        # Récupére la clé privée du destinataire
         cursor.execute("SELECT private_key FROM user WHERE name = %s", (destination_name,))
-        recipient_private_key_pem = cursor.fetchone()['private_key']
-        # Vérifier si l'utilisateur actuel est le destinataire du message
-        private_key_pem_bytes = recipient_private_key_pem.encode('utf-8')
-        private_key = serialization.load_pem_private_key(private_key_pem_bytes, password=None,
-                                                             backend=default_backend())
+        # On récupère la clé privé crypté de la bdd
+        encrypted_recipient_private_key_pem = cursor.fetchone()['private_key']
+        # On décrypte la clé privé à l'aide de la fonction decrypt_private_key
+        decrypted_private_key_pem = decrypt_private_key(encrypted_recipient_private_key_pem.encode('utf-8'))
+
+        # On charge la clé privée décryptée pour l'utiliser
+        private_key = serialization.load_pem_private_key(
+            decrypted_private_key_pem,
+            password=None,
+            backend=default_backend()
+        )
+
         decrypted_message = decrypt_message_with_private_key(message['message'], private_key)
 
         if decrypted_message:
