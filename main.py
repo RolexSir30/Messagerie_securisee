@@ -27,7 +27,7 @@ mydb = mysql.connector.connect(
     host=os.environ.get("DB_HOST"),
     user=os.environ.get("DB_USER"),
     password=os.environ.get("DB_PASS"),
-    database="python_schema"
+    database="webapp"
     #host="localhost",
     #user="root",
     #password="JEEeshop2023",
@@ -72,7 +72,6 @@ def generate_rsa_key_pair():
 
     # Crypte la clé privé avec la clé fernet
     encrypted_private_key_pem = fernet.encrypt(private_key_pem)
-
     public_key = private_key.public_key()
     public_key_pem = public_key.public_bytes(
         encoding=serialization.Encoding.PEM,
@@ -161,7 +160,11 @@ def login():
                 session['username'] = username
                 session['private_key'] = private_key_pem
                 session['user_id'] = user_id  # Définir la clé 'user_id' dans la session
-
+                cursor2 = mydb.cursor(dictionary=True)
+                cursor2.execute(
+                    "SELECT profile_picture FROM user WHERE name = %s",(username,))
+                pp = cursor2.fetchone()
+                session['profile_picture'] = pp['profile_picture']
                 # Générer et envoyer le code de vérification par e-mail
                 verification_code = str(randint(100000, 999999))
                 send_verification_email(user_email, verification_code)
@@ -184,6 +187,11 @@ def login():
             session['username'] = username
             session['private_key'] = private_key_pem
             session['user_id'] = user_id  # Définir la clé 'user_id' dans la session
+            cursor3 = mydb.cursor(dictionary=True)
+            cursor3.execute(
+                "SELECT profile_picture FROM user WHERE name = %s", (username,))
+            pp = cursor3.fetchone()
+            session['profile_picture'] = pp['profile_picture']
             return redirect(url_for('inbox'))
     else:
         error = "L'utilisateur n'existe pas. Veuillez vous inscrire."
