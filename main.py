@@ -45,13 +45,6 @@ SECRET_KEY = '6LdyzZcpAAAAANEn7bG4PjJagaCLARiKHg1BOdsg'
 VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify'
 
 
-def load_fernet_key():
-    key = os.environ.get("FERNET_KEY")
-    if not key:
-        raise ValueError("Missing FERNET_KEY environment variable")
-    return key.encode()
-
-
 def generate_rsa_key_pair():
     # Charge notre clé fernet
     fernet_key = load_fernet_key()
@@ -72,6 +65,7 @@ def generate_rsa_key_pair():
 
     # Crypte la clé privé avec la clé fernet
     encrypted_private_key_pem = fernet.encrypt(private_key_pem)
+
     public_key = private_key.public_key()
     public_key_pem = public_key.public_bytes(
         encoding=serialization.Encoding.PEM,
@@ -86,6 +80,12 @@ def decrypt_private_key(encrypted_private_key_pem):
     fernet = Fernet(fernet_key)
     decrypted_private_key_pem = fernet.decrypt(encrypted_private_key_pem)
     return decrypted_private_key_pem
+
+def load_fernet_key():
+    key = os.environ.get("FERNET_KEY")
+    if not key:
+        raise ValueError("Missing FERNET_KEY environment variable")
+    return key.encode()
 
 def allowed_file(filename):
     return '.' in filename and \
