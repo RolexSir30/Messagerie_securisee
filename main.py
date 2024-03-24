@@ -508,6 +508,11 @@ def edit_profile():
 
         mydb.commit()
         session['username'] = data["username"]
+        cursor3 = mydb.cursor(dictionary=True)
+        cursor3.execute(
+            "SELECT profile_picture FROM user WHERE name = %s", (username,))
+        pp = cursor3.fetchone()
+        session['profile_picture'] = pp['profile_picture']
         cursor.close()
         return redirect(url_for('profile'))
 
