@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="DataSourceManagerImpl" format="xml" multifile-model="true">
-    <data-source source="LOCAL" name="@localhost" uuid="f6ab9c99-8d22-4d3b-b4a5-38e4442e5f52">
+    <data-source source="LOCAL" name="@127.0.0.2" uuid="d644872e-46f2-4308-ac81-a7e1eb1a3a97">
       <driver-ref>mysql.8</driver-ref>
       <synchronize>true</synchronize>
+      <configured-by-url>true</configured-by-url>
       <jdbc-driver>com.mysql.cj.jdbc.Driver</jdbc-driver>
-      <jdbc-url>jdbc:mysql://localhost:3306/</jdbc-url>
+      <jdbc-url>jdbc:mysql://127.0.0.2:3306/?user=root</jdbc-url>
       <working-dir>$ProjectFileDir$</working-dir>
     </data-source>
     <data-source source="LOCAL" name="@127.0.0.1" uuid="7b3c1775-5fed-472a-817b-eb8e6bc55ca1">
