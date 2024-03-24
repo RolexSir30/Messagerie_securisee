@@ -1,4 +1,5 @@
 import os
+
 import mysql.connector
 import requests
 from cryptography.hazmat.backends import default_backend
@@ -23,12 +24,8 @@ bcrypt = Bcrypt(app)
 mydb = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="JEEeshop2023",
-    database="webapp"
-    #host="localhost",
-    #user="root",
-    #password="JEEeshop2023",
-    #database="webapp"
+    password="cytech",
+    database="projets2_schema"
 )
 
 UPLOAD_FOLDER = 'static/profile_pictures'
@@ -102,7 +99,7 @@ def register():
         (data["username"], hashed_password, data["email"], data["phone"], private_key_pem, public_key_pem))
 
     mydb.commit()
-    return redirect(url_for('login'))
+    return render_template("login.html")
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -120,6 +117,7 @@ def login():
     cursor.execute("SELECT iduser, password, private_key, mail, last_verification_time FROM user WHERE name = %s",
                    (username,))
     user_data = cursor.fetchone()
+
     if user_data:
         real_password_hash = user_data['password']
         private_key_pem = user_data['private_key']
