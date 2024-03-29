@@ -1,6 +1,6 @@
 <div class="navbar">
     {% if session.logged_in %}
-        <p>Welcome {{ session.username }}</p>
+        <strong><p>Welcome {{ session.username }}</p></strong>
         <!-- Afficher la photo de profil si disponible -->
         <img src="{{ url_for('static', filename='profile_pictures/' + session.profile_picture) }}" alt="Profile Picture" width="50" height="50" style="border-radius: 25px">
         <a href='/profile' class='navbar-button'>Profile</a>
