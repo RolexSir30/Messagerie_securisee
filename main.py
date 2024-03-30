@@ -1,12 +1,13 @@
 import os
 import mysql.connector
 import requests
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from dotenv import load_dotenv
 from cryptography.fernet import Fernet
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.primitives.asymmetric.padding import MGF1, OAEP
 from flask import Flask, render_template, request, session, redirect, url_for, abort
 from flask_bcrypt import Bcrypt
@@ -264,6 +265,45 @@ def decrypt_message_with_private_key(encrypted_message_hex, key):
         print("Decryption error:", e)
         return None
 
+# Génération de la signature
+def sign_message(message, encrypted_private_key_pem):
+    fernet_key = load_fernet_key()
+    fernet = Fernet(fernet_key)
+    decrypted_private_key_pem = fernet.decrypt(encrypted_private_key_pem)
+
+    # Ensuite, charger la clé privée déchiffrée en tant qu'objet de clé privée
+    private_key = serialization.load_pem_private_key(
+        decrypted_private_key_pem,
+        password=None,  # On pourrait ajouter un MDP pour la clé pv après
+        backend=default_backend()
+    )
+    message = message.encode()
+    signature = private_key.sign(
+        message,
+        padding.PSS(
+            mgf=padding.MGF1(hashes.SHA256()),
+            salt_length=padding.PSS.MAX_LENGTH
+        ),
+        hashes.SHA256()
+    )
+    return signature
+
+# Vérification de la signature
+def verify_signature(message, signature, public_key):
+    pbkey_object = load_pem_public_key(public_key.encode(), backend=default_backend())
+    try:
+        pbkey_object.verify(
+            signature,
+            message.encode(),
+            padding.PSS(
+                mgf=padding.MGF1(hashes.SHA256()),
+                salt_length=padding.PSS.MAX_LENGTH
+            ),
+            hashes.SHA256()
+        )
+        return True
+    except Exception as e:
+        return False
 
 @app.route("/send_message", methods=["GET", "POST"])
 def send_message():
@@ -276,6 +316,12 @@ def send_message():
         destination_name = data['destination']
         topic = data['object']
         message = data['message']
+        # CREATION DE LA SIGNATURE
+        cursorpvkeysource = mydb.cursor(dictionary=True)
+        cursorpvkeysource.execute("SELECT private_key FROM user WHERE name = %s", (username,))
+        private_encrypted_key = cursorpvkeysource.fetchone()
+        signature = sign_message(message, private_encrypted_key['private_key'])
+        # FIN SIGNATURE
         cursor = mydb.cursor(dictionary=True)
         cursor.execute("SELECT iduser, public_key FROM user WHERE name = %s", (destination_name,))
         destination_row = cursor.fetchone()
@@ -288,19 +334,31 @@ def send_message():
                 error_message = f"La clé publique du destinataire '{destination_name}' est manquante."
                 return render_template('send_message.html', error=error_message)
 
+            # LOGS pour la table de copie
             destination_public_key = load_public_key(destination_public_key_pem)
-
+            cursorSourcePBKEY = mydb.cursor(dictionary=True)
+            cursorSourcePBKEY.execute("SELECT public_key FROM user WHERE name = %s", (session['username'],))
+            source_public_key = cursorSourcePBKEY.fetchone()['public_key']
+            source_PK = load_public_key(source_public_key)
             # Chiffrer le message avec la clé publique du destinataire
             encrypted_message = encrypt_message_with_public_key(message, destination_public_key)
-
+            encrypted_logs = encrypt_message_with_public_key(message, source_PK)
             # Convertir le message chiffré en une chaîne hexadécimale
             encrypted_message_hex = encrypted_message.hex()
-
+            encrypted_logs = encrypted_logs.hex()
+            cursorLogs = mydb.cursor(dictionary=True)
+            # Ajout dans la table de base
             cursor.execute(
-                "INSERT INTO messages (source, source_name, destination, destination_name, date, object, message) VALUES (%s, %s, %s, %s, NOW(), %s, %s)",
-                (source, username, destination_id, destination_name, topic, encrypted_message_hex))
+                "INSERT INTO messages (source, source_name, destination, destination_name, date, object, message, signature) VALUES (%s, %s, %s, %s, (NOW()), %s, %s, %s)",
+                (source, username, destination_id, destination_name, topic, encrypted_message_hex, signature))
+            mydb.commit()
+            message_id = cursor.lastrowid
+            cursorLogs.execute(
+                "INSERT INTO messages_logs (idmessages,source, source_name, destination, destination_name, date, object, message, signature) VALUES (%s,%s, %s, %s, %s, NOW(), %s, %s, %s)",
+                (message_id, source, username, destination_id, destination_name, topic, encrypted_logs, signature))
             mydb.commit()
             return redirect(url_for('inbox'))
+
         else:
             error_message = f"User '{destination_name}' not found."
             return render_template('send_message.html', error=error_message)
@@ -340,67 +398,77 @@ def message_details():
     if message:
         source_name = message['source_name']
         destination_name = message['destination_name']
-        # Récupére la clé privée du destinataire
-        cursor.execute("SELECT private_key FROM user WHERE name = %s", (destination_name,))
-        # On récupère la clé privé crypté de la bdd
-        encrypted_recipient_private_key_pem = cursor.fetchone()['private_key']
-        # On décrypte la clé privé à l'aide de la fonction decrypt_private_key
-        decrypted_private_key_pem = decrypt_private_key(encrypted_recipient_private_key_pem.encode('utf-8'))
-
-        # On charge la clé privée décryptée pour l'utiliser
-        private_key = serialization.load_pem_private_key(
-            decrypted_private_key_pem,
-            password=None,
-            backend=default_backend()
-        )
-
-        decrypted_message = decrypt_message_with_private_key(message['message'], private_key)
-
-        if decrypted_message:
-            message['message'] = decrypted_message
-            return render_template('message_details.html', message=message)
-        else:
-            return render_template('error.html', error='Failed to decrypt message')
+        if destination_name == username :
+            # Récupére la clé privée du destinataire PAS BIIIIENNNNN
+            cursor.execute("SELECT private_key FROM user WHERE name = %s", (destination_name,))
+            # On récupère la clé privé crypté de la bdd
+            encrypted_recipient_private_key_pem = cursor.fetchone()['private_key']
+            # On décrypte la clé privé à l'aide de la fonction decrypt_private_key
+            decrypted_private_key_pem = decrypt_private_key(encrypted_recipient_private_key_pem.encode('utf-8'))
+            # On charge la clé privée décryptée pour l'utiliser
+            private_key = serialization.load_pem_private_key(
+                decrypted_private_key_pem,
+                password=None,
+                backend=default_backend()
+            )
+            decrypted_message = decrypt_message_with_private_key(message['message'], private_key)
+            if decrypted_message:
+                message['message'] = decrypted_message
+                #Verification de la signature (Peut etre faisaible dans une nouvelle fonction ?)
+                cursorSIGN = mydb.cursor(dictionary=True)
+                cursorSIGN.execute("SELECT signature FROM messages WHERE idmessages = %s", (message_id,))
+                signature = cursorSIGN.fetchone()['signature']
+                cursorPBKEY = mydb.cursor(dictionary=True)
+                cursorPBKEY.execute("SELECT public_key FROM user WHERE name = %s", (source_name,))
+                pbkey = cursorPBKEY.fetchone()['public_key']
+                if verify_signature(decrypted_message, signature, pbkey):
+                    return render_template('message_details.html', message=message)
+                else: return render_template('danger.html')
+            else:
+                return render_template('error.html', error='Failed to decrypt message')
+            #### CAS OU CE N'EST PAS LE DESTINATAIRE QUI REGARDE LE MESSAGE
+        elif source_name == username:
+            # C BIEN
+            cursor.execute("SELECT private_key FROM user WHERE name = %s", (source_name,))
+            # On récupère la clé privé crypté de la bdd
+            encrypted_recipient_private_key_pem = cursor.fetchone()['private_key']
+            # On décrypte la clé privé à l'aide de la fonction decrypt_private_key
+            decrypted_private_key_pem = decrypt_private_key(encrypted_recipient_private_key_pem.encode('utf-8'))
+            # On charge la clé privée décryptée pour l'utiliser
+            private_key = serialization.load_pem_private_key(
+                decrypted_private_key_pem,
+                password=None,
+                backend=default_backend()
+            )
+            cursorCopyMsg = mydb.cursor(dictionary=True)
+            cursorCopyMsg.execute("SELECT message from messages_logs WHERE idmessages = %s", (message_id,))
+            copy_msg = cursorCopyMsg.fetchone()['message']
+            decrypted_message = decrypt_message_with_private_key(copy_msg, private_key)
+            if decrypted_message:
+                message['message'] = decrypted_message
+                # Verification de la signature (Peut etre faisaible dans une nouvelle fonction ?)
+                cursorSIGN = mydb.cursor(dictionary=True)
+                cursorSIGN.execute("SELECT signature FROM messages WHERE idmessages = %s", (message_id,))
+                signature = cursorSIGN.fetchone()['signature']
+                cursorPBKEY = mydb.cursor(dictionary=True)
+                cursorPBKEY.execute("SELECT public_key FROM user WHERE name = %s", (source_name,))
+                pbkey = cursorPBKEY.fetchone()['public_key']
+                if verify_signature(decrypted_message, signature, pbkey):
+                    return render_template('message_details.html', message=message)
+                else:
+                    return render_template('danger.html')
+            else:
+                return render_template('error.html', error='Failed to decrypt message')
+            return render_template('')
 
     else:
         return render_template('unauthorized.html')
 
-#*
-#
-# @app.route("/message_details", methods=["POST"])
-# def message_details():
-#     if 'logged_in' not in session:
-#         return redirect(url_for('login'))
-#
-#     message_id = request.form.get('message_id')
-#     if not message_id:
-#         return render_template('error.html', error='Message ID is missing')
-#
-#     username = session['username']
-#     cursor = mydb.cursor(dictionary=True)
-#     cursor.execute("SELECT * FROM messages WHERE idmessages = %s AND (source_name = %s OR destination_name = %s)",
-#                    (message_id, username, username))
-#     message = cursor.fetchone()
-#
-#     if message:
-#         private_key_pem = session['private_key']
-#         private_key_pem_bytes = private_key_pem.encode('utf-8')
-#         private_key = serialization.load_pem_private_key(private_key_pem_bytes, password=None,
-#                                                          backend=default_backend())
-#         decrypted_message = decrypt_message_with_private_key(message['message'], private_key)
-#
-#         message['message'] = decrypted_message
-#
-#         return render_template('message_details.html', message=message)
-#     else:
-#         return render_template('unauthorized.html')
-# *#
 
 @app.route("/sent_messages", methods=["GET", "POST"])
 def sent_messages():
     if 'logged_in' not in session:
         return redirect(url_for('login'))
-
     username = session['username']
     cursor = mydb.cursor(dictionary=True)
     cursor.execute("SELECT * FROM messages WHERE source_name = %s ORDER BY date DESC", (username,))
