@@ -486,10 +486,9 @@ def sent_messages():
         return redirect(url_for('login'))
     username = session['username']
     cursor = mydb.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM messages WHERE source_name = %s ORDER BY date DESC", (username,))
+    cursor.execute("SELECT * FROM messages_logs WHERE source_name = %s ORDER BY date DESC", (username,))
     sent_messages = cursor.fetchall()
     return render_template('sent_messages.html', sent_messages=sent_messages)
-
 
 @app.route('/home')
 def home():
@@ -526,7 +525,7 @@ def filter_messages2(username):
     if 'username' not in session:
         return redirect(url_for('login'))
     cursor = mydb.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM messages WHERE destination_name = %s and source_name = %s ORDER BY date DESC", (username, session['username']))
+    cursor.execute("SELECT * FROM messages_logs WHERE destination_name = %s and source_name = %s ORDER BY date DESC", (username, session['username']))
     filtered_messages2 = cursor.fetchall()
     return render_template('sent_messages.html', sent_messages=filtered_messages2)
 
@@ -623,6 +622,47 @@ def log_action(user, action, action_id, details):
     mydb.commit()
     # Fermer le curseur
     cursor.close()
+
+
+
+@app.route("/delete_multiple_messages", methods=["POST"])
+def delete_multiple_messages():
+    if 'logged_in' not in session:
+        return redirect(url_for('login'))
+
+    message_ids = request.form.getlist('message_ids')
+    if message_ids:
+        cursor = mydb.cursor(dictionary=True)
+        query = "DELETE FROM messages WHERE idmessages IN ({})".format(','.join(['%s'] * len(message_ids)))
+        cursor.execute(query, tuple(message_ids))
+        mydb.commit()
+        cursor.close()
+        deleted = ', '.join(message_ids)
+        log_action(session['username'], "Deleted Messages", deleted, "")
+        flash('Deleted !', 'success')
+    else:
+        flash('Select one or more messages to delete', 'error')
+
+    return redirect(url_for('inbox'))
+
+@app.route("/delete_multiple_messages2", methods=["POST"])
+def delete_multiple_messages2():
+    if 'logged_in' not in session:
+        return redirect(url_for('login'))
+
+    message_ids = request.form.getlist('message_ids')
+    if message_ids:
+        cursor = mydb.cursor(dictionary=True)
+        query = "DELETE FROM messages_logs WHERE idmessages IN ({})".format(','.join(['%s'] * len(message_ids)))
+        cursor.execute(query, tuple(message_ids))
+        mydb.commit()
+        cursor.close()
+        flash('Deleted !', 'success')
+        deleted = ', '.join(message_ids)
+        log_action(session['username'],"Deleted Messages",deleted,"")
+    else:
+        flash('Select one or more messages to delete', 'error')
+    return redirect(url_for('sent_messages'))
 
 if __name__ == '__main__':
     app.run(debug=True)

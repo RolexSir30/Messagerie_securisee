@@ -29,3 +29,10 @@ function checkPasswordStrength() {
         strengthBar.className = "progress-bar";
     }
 }
+
+function selectAllCheckboxes(source) {
+    checkboxes = document.getElementsByName('message_ids');
+    for(var i=0, n=checkboxes.length;i<n;i++) {
+        checkboxes[i].checked = source.checked;
+    }
+}
