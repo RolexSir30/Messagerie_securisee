@@ -177,10 +177,10 @@ def login():
                 # Stocker le code de vérification dans la session
                 session['verification_code'] = verification_code
 
-                # Mettre à jour le temps de dernière vérification dans la base de données
-                cursor.execute("UPDATE user SET last_verification_time = %s WHERE name = %s",
-                               (datetime.now(pytz.utc), username))
-                mydb.commit()
+                # # Mettre à jour le temps de dernière vérification dans la base de données
+                # cursor.execute("UPDATE user SET last_verification_time = (NOW()) WHERE name = %s",
+                #                (username,))
+                # mydb.commit()
 
                 return render_template("verify_email.html")
             else:
@@ -231,6 +231,11 @@ def verify_email():
         if entered_code == stored_code:
             session['logged_in'] = True
             del session['verification_code']  # Supprimer le code de vérification de la session
+            username=session['username']
+            cursor=mydb.cursor(dictionary=True)
+            cursor.execute("UPDATE user SET last_verification_time = (NOW()) WHERE name = %s",
+                           (username,))
+            mydb.commit()
             return redirect(url_for('inbox'))
     return render_template("verify_email.html", error="Code de vérification incorrect. Veuillez réessayer.")
 
@@ -533,7 +538,6 @@ def profile():
         cursor.close()
         session['username'] = data["username"]
         return redirect(url_for('profile'))
-
     username = session['username']
     cursor = mydb.cursor(dictionary=True)
     cursor.execute("SELECT * FROM user WHERE name = %s", (username,))
