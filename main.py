@@ -129,6 +129,7 @@ def register():
             "INSERT INTO user(name, password, mail, phone, private_key, public_key) VALUES (%s, %s, %s, %s, %s, %s);",
             (data["username"], hashed_password, data["email"], data["phone"], private_key_pem, public_key_pem))
         mydb.commit()
+        log_action(data["username"], "Account Creation", "", "")
     except IntegrityError as e:
         flash('This username, email, or phone number is already taken. Please choose another one.', 'error')
         return render_template("register.html")
@@ -176,28 +177,28 @@ def login():
 
                 # Stocker le code de vérification dans la session
                 session['verification_code'] = verification_code
-
-                # # Mettre à jour le temps de dernière vérification dans la base de données
-                # cursor.execute("UPDATE user SET last_verification_time = (NOW()) WHERE name = %s",
-                #                (username,))
-                # mydb.commit()
-
                 return render_template("verify_email.html")
             else:
                 flash('Username or Password invalid', 'error')
                 return redirect(url_for('login'))
         else:
-            # Si la dernière vérification a eu lieu il y a moins d'une heure, passer directement à l'inbox
-            session['logged_in'] = True
-            session['username'] = username
-            session['private_key'] = private_key_pem
-            session['user_id'] = user_id  # Définir la clé 'user_id' dans la session
-            cursor3 = mydb.cursor(dictionary=True)
-            cursor3.execute(
-                "SELECT profile_picture FROM user WHERE name = %s", (username,))
-            pp = cursor3.fetchone()
-            session['profile_picture'] = pp['profile_picture']
-            return redirect(url_for('inbox'))
+            if bcrypt.check_password_hash(real_password_hash, password):
+                # Si la dernière vérification a eu lieu il y a moins d'une heure, passer directement à l'inbox
+                session['logged_in'] = True
+                session['username'] = username
+                session['private_key'] = private_key_pem
+                session['user_id'] = user_id  # Définir la clé 'user_id' dans la session
+                cursor3 = mydb.cursor(dictionary=True)
+                cursor3.execute(
+                    "SELECT profile_picture FROM user WHERE name = %s", (username,))
+                pp = cursor3.fetchone()
+                session['profile_picture'] = pp['profile_picture']
+                log_action(username,"Connection", "","Approved Connection",)
+                return redirect(url_for('inbox'))
+            else:
+                flash('Username or Password invalid', 'error')
+                return redirect(url_for('login'))
+
     else:
         flash('Username or Password invalid', 'error')
         return redirect(url_for('login'))
@@ -236,6 +237,7 @@ def verify_email():
             cursor.execute("UPDATE user SET last_verification_time = (NOW()) WHERE name = %s",
                            (username,))
             mydb.commit()
+            log_action(username, "Connection","","Approved Connection")
             return redirect(url_for('inbox'))
     return render_template("verify_email.html", error="Code de vérification incorrect. Veuillez réessayer.")
 
@@ -361,6 +363,7 @@ def send_message():
                 (source, username, destination_id, destination_name, topic, encrypted_message_hex, signature))
             mydb.commit()
             message_id = cursor.lastrowid
+            log_action(username, "Sent Message", message_id, destination_name)
             cursorLogs.execute(
                 "INSERT INTO messages_logs (idmessages,source, source_name, destination, destination_name, date, object, message, signature) VALUES (%s,%s, %s, %s, %s, NOW(), %s, %s, %s)",
                 (message_id, source, username, destination_id, destination_name, topic, encrypted_logs, signature))
@@ -432,7 +435,9 @@ def message_details():
                 pbkey = cursorPBKEY.fetchone()['public_key']
                 if verify_signature(decrypted_message, signature, pbkey):
                     return render_template('message_details.html', message=message)
-                else: return render_template('danger.html')
+                else:
+                    log_action(username,"Wrong signature",message_id,"Message altéré")
+                    return render_template('danger.html')
             else:
                 return render_template('error.html', error='Failed to decrypt message')
             #### CAS OU CE N'EST PAS LE DESTINATAIRE QUI REGARDE LE MESSAGE
@@ -465,6 +470,7 @@ def message_details():
                 if verify_signature(decrypted_message, signature, pbkey):
                     return render_template('message_details.html', message=message)
                 else:
+                    log_action(username, "Wrong signature", message_id, "Message altéré")
                     return render_template('danger.html')
             else:
                 return render_template('error.html', error='Failed to decrypt message')
@@ -496,6 +502,7 @@ def home():
 
 @app.route('/logout', methods=["GET", "POST"])
 def logout():
+    log_action(session['username'],"Disconnection","","User Disconnected")
     session.pop('logged_in', None)
     session.pop('username', None)
     session.pop('private_key', None)
@@ -595,9 +602,27 @@ def edit_profile():
     cursor.execute("SELECT * FROM user WHERE name = %s", (username,))
     user_info = cursor.fetchone()
     cursor.close()
-
+    log_action(username,"Profile Edited","","")
     return render_template("edit_profile.html", user=user_info)
 
+
+from flask import request
+from datetime import datetime
+import mysql.connector
+
+
+def log_action(user, action, action_id, details):
+    cursor = mydb.cursor()
+    # Préparation de la requête SQL selon la structure de votre table
+    query = """INSERT INTO logs (user, action, id, details, date) 
+               VALUES (%s, %s, %s, %s, %s)"""
+    current_datetime = datetime.now().strftime('%Y-%m-%d %H:%M:%S')  # Format de la date et de l'heure conforme au type DATETIME SQL
+    # Exécution de la requête
+    cursor.execute(query, (user, action, action_id, details, current_datetime))
+    # Valider la transaction
+    mydb.commit()
+    # Fermer le curseur
+    cursor.close()
 
 if __name__ == '__main__':
     app.run(debug=True)
