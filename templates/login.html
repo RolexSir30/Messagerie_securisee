@@ -20,6 +20,13 @@
             <label for="password"><strong>Password</strong></label>
             <input type="password" id="password" name="password" class="input-style" required>
             <button type="submit" value="Login" data-sitekey="{{ site_key }}" data-callback='onSubmit' data-action='submit' class="g-recaptcha update-button"> Login</button>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div class="{{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
         </div>
     </form>
 </div>

@@ -12,3 +12,20 @@ function onSubmit(token) {
      document.getElementById("login-form").submit();
 }
 
+function checkPasswordStrength() {
+    var strengthBar = document.getElementById('passwordStrength');
+    var strongRegex = new RegExp("^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])(?=.{8,})");
+    var mediumRegex = new RegExp("^(((?=.*[a-z])(?=.*[A-Z]))|((?=.*[a-z])(?=.*[0-9]))|((?=.*[A-Z])(?=.*[0-9])))(?=.{6,})");
+
+    var password = document.getElementById('password').value;
+    if (strongRegex.test(password)) {
+        strengthBar.style.width = "100%";
+        strengthBar.className = "progress-bar strong";
+    } else if (mediumRegex.test(password)) {
+        strengthBar.style.width = "50%";
+        strengthBar.className = "progress-bar medium";
+    } else {
+        strengthBar.style.width = "25%";
+        strengthBar.className = "progress-bar";
+    }
+}

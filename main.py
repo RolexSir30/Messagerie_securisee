@@ -18,7 +18,9 @@ from random import randint
 import pytz
 from datetime import datetime, timedelta
 import mysql.connector
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, flash
+import re
+from mysql.connector.errors import IntegrityError
 
 load_dotenv()
 app = Flask(__name__)
@@ -41,8 +43,8 @@ app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 if not os.path.exists(app.config['UPLOAD_FOLDER']):
     os.makedirs(app.config['UPLOAD_FOLDER'])
 
-SITE_KEY = '6LdyzZcpAAAAAIsJkZRMxiX3tC4SD4RM3-3llTOB'
-SECRET_KEY = '6LdyzZcpAAAAANEn7bG4PjJagaCLARiKHg1BOdsg'
+SITE_KEY = os.environ.get("SITE_KEY")
+SECRET_KEY = os.environ.get("SECRET_KEY")
 VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify'
 
 
@@ -107,28 +109,30 @@ def register():
         return render_template("register.html")
 
     data = request.form
-    cursor = mydb.cursor()
-    cursor.execute("SELECT * FROM user where name=%s", (data["username"],))
-    if cursor.rowcount != 0:
-        return render_template("index.html")
-    cursor.fetchall()
-    cursor.execute("SELECT * FROM user where mail=%s", (data["email"],))
-    if cursor.rowcount != 0:
-        return render_template("index.html")
-    cursor.fetchall()
-    cursor.execute("SELECT * FROM user where phone=%s", (data["phone"],))
-    if cursor.rowcount != 0:
-        return render_template("index.html")
-    cursor.fetchall()
+    cursor = mydb.cursor(buffered=True)
+
+    # Vérification préalable de l'unicité de l'username, email et phone est retirée ici
+    # pour démonstration de la gestion d'erreur de clé unique ci-dessous
+
+    strong_regex = re.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])(?=.{8,})")
+    if not strong_regex.match(data["password"]):
+        flash(
+            'Le mot de passe doit contenir au moins 8 caractères, incluant un chiffre, une lettre majuscule, une lettre minuscule et un caractère spécial.',
+            'error')
+        return render_template("register.html")
 
     hashed_password = bcrypt.generate_password_hash(data["password"]).decode('utf-8')
-    private_key_pem, public_key_pem = generate_rsa_key_pair()
+    private_key_pem, public_key_pem = generate_rsa_key_pair()  # Assurez-vous d'avoir cette fonction définie ailleurs
 
-    cursor.execute(
-        "INSERT INTO user(name, password, mail, phone, private_key, public_key) VALUES (%s, %s, %s, %s, %s, %s);",
-        (data["username"], hashed_password, data["email"], data["phone"], private_key_pem, public_key_pem))
+    try:
+        cursor.execute(
+            "INSERT INTO user(name, password, mail, phone, private_key, public_key) VALUES (%s, %s, %s, %s, %s, %s);",
+            (data["username"], hashed_password, data["email"], data["phone"], private_key_pem, public_key_pem))
+        mydb.commit()
+    except IntegrityError as e:
+        flash('This username, email, or phone number is already taken. Please choose another one.', 'error')
+        return render_template("register.html")
 
-    mydb.commit()
     return redirect(url_for('login'))
 
 
@@ -180,8 +184,8 @@ def login():
 
                 return render_template("verify_email.html")
             else:
-                error = 'Mot de passe incorrect. Veuillez réessayer.'
-                return render_template('login.html', error=error)
+                flash('Username or Password invalid', 'error')
+                return redirect(url_for('login'))
         else:
             # Si la dernière vérification a eu lieu il y a moins d'une heure, passer directement à l'inbox
             session['logged_in'] = True
@@ -195,15 +199,15 @@ def login():
             session['profile_picture'] = pp['profile_picture']
             return redirect(url_for('inbox'))
     else:
-        error = "L'utilisateur n'existe pas. Veuillez vous inscrire."
-        return render_template('login.html', error=error)
+        flash('Username or Password invalid', 'error')
+        return redirect(url_for('login'))
 
 def send_verification_email(recipient_email, verification_code):
     sender_email = 'oneoclockqimj@outlook.fr'
     smtp_server = 'smtp.office365.com'
     smtp_port = 587
     smtp_username = 'oneoclockqimj@outlook.fr'
-    smtp_password = 'projetjee2023'
+    smtp_password = os.environ.get("SMTP_PASSWORD")
 
     msg = MIMEText(f"Votre code de vérification est : {verification_code}")
     msg['Subject'] = 'Code de vérification'
@@ -235,7 +239,6 @@ def load_public_key(public_key_pem):
     if public_key_pem is None:
         return None
     return serialization.load_pem_public_key(public_key_pem.encode('utf-8'), backend=default_backend())
-
 
 def encrypt_message_with_public_key(message, public_key):
     encrypted_message = public_key.encrypt(
@@ -399,7 +402,7 @@ def message_details():
         source_name = message['source_name']
         destination_name = message['destination_name']
         if destination_name == username :
-            # Récupére la clé privée du destinataire PAS BIIIIENNNNN
+            # Récupére la clé privée du destinataire
             cursor.execute("SELECT private_key FROM user WHERE name = %s", (destination_name,))
             # On récupère la clé privé crypté de la bdd
             encrypted_recipient_private_key_pem = cursor.fetchone()['private_key']
@@ -418,6 +421,7 @@ def message_details():
                 cursorSIGN = mydb.cursor(dictionary=True)
                 cursorSIGN.execute("SELECT signature FROM messages WHERE idmessages = %s", (message_id,))
                 signature = cursorSIGN.fetchone()['signature']
+                # test
                 cursorPBKEY = mydb.cursor(dictionary=True)
                 cursorPBKEY.execute("SELECT public_key FROM user WHERE name = %s", (source_name,))
                 pbkey = cursorPBKEY.fetchone()['public_key']

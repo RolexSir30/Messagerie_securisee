@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <link rel="stylesheet"  href="/static/index.css" type="text/css">
+    <script src="{{ url_for('static', filename='index.js') }}"></script>
     <meta charset="UTF-8">
     <title>Title</title>
 </head>
@@ -9,6 +10,7 @@
 {% block navbar %}
         {% include 'navbar.html' %}
     {% endblock %}
+
 <div class="content">
 <form action="{{url_for('register')}}" method="POST">
     <div class="basic-container">
@@ -22,9 +24,17 @@
         <input type="tel" id="phone" name="phone" class="input-style" required>
 
         <label for="password"><strong>Password</strong></label>
-        <input type="password" id="password" name="password" class="input-style" required>
+        <input type="password" id="password" name="password" class="input-style" required oninput="checkPasswordStrength()">
+        <div id="passwordStrength" class="progress-bar"></div>
 
         <input type="submit" value="Register" class="update-button">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div class="alert {{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
     </div>
     </form>
 </div>
