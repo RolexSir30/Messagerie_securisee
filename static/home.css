@@ -1,0 +1,174 @@
+body{
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    background-color: #dcd7d7;
+}
+
+.basic-container{
+    max-width: 400px;
+    margin: 50px auto;
+    padding: 55px;
+    /*background-color: #f9f9f9;*/
+    margin-top:150px;
+    background: radial-gradient(circle, #929292, #d7d7d7);
+    border-radius: 25px;
+    box-shadow: 0 25px 25px rgba(0, 0, 0, 0.1);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+}
+
+.basic-container h1{
+    text-align: center;
+    color: #333;
+}
+
+.update-button{
+    background-color: #333;
+    color: #fff;
+    border: none;
+    padding: 10px 23px;
+    margin-top: 10px;
+    cursor: pointer;
+    font-size: 125%;
+}
+.update-button:hover{
+    background-color: #555;
+}
+
+.navbar {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    background: radial-gradient(circle, #929292, #d7d7d7);
+    padding: 10px;
+    position: fixed;
+    top: 0;
+    height:65px;
+    width: 100%;
+    z-index: 1000;
+}
+.navbar a {
+    text-decoration: none;
+    font-weight: bold;
+    padding: 10px;
+    max-width: 380px;
+}
+.content{
+    padding-top:5%;
+}
+.navbar-button{
+    background-color: #333;
+    color: #fff;
+    border: none;
+    padding: 10px;
+    margin-top: 10px;
+    margin-left: 5px;
+    cursor: pointer;
+    border-radius:10px;
+}
+
+.navbar-button:hover{
+    background-color: #555;
+}
+
+.navbar-text{
+    padding: 10px;
+    margin-top: 10px;
+    margin-left: 5px;
+    white-space: nowrap;
+}
+
+.content {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.hero {
+    text-align: center;
+    padding: 50px 20px;
+}
+
+.features {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+}
+
+.feature-item {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    text-align: center;
+    width: calc(50% - 40px); /* Adjust width as necessary */
+    margin-bottom: 20px; /* Add space between items */
+    flex-basis: calc(50% - 20px);
+}
+
+/* Alternate diagonal alignment */
+.feature-item:nth-child(odd) {
+    margin-right: auto;
+}
+
+.feature-item:nth-child(even) {
+    margin-left: auto;
+    margin-right: 20px;
+}
+
+.feature-item img {
+    width: 80px;
+    height: 80px;
+}
+
+@media (max-width: 768px) {
+    .features {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .feature-item {
+        width: 80%;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+
+    /* Reset alternate diagonal alignment for mobile */
+    .feature-item:nth-child(odd),
+    .feature-item:nth-child(even) {
+        margin: 0 auto 20px;
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.feature-item {
+    /* Ajoutez cette propriété à votre classe .feature-item */
+    animation: fadeIn 0.5s ease-out forwards;
+    opacity: 0; /* Commencez par rendre les éléments invisibles */
+}
+
+/* Animations décalées pour chaque élément */
+.feature-item:nth-child(1) { animation-delay: 0.2s; }
+.feature-item:nth-child(2) { animation-delay: 0.4s; }
+.feature-item:nth-child(3) { animation-delay: 0.6s; }
+.feature-item:nth-child(4) { animation-delay: 0.8s; }
+
+.feature-item:hover {
+    transform: scale(1.05); /* Légère augmentation de taille */
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2); /* Ombre plus prononcée */
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}

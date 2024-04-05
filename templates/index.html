@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="/static/index.css">
+    <link rel="stylesheet" href="/static/home.css">
     <meta charset="UTF-8">
     <title>Title</title>
 </head>
@@ -10,9 +10,33 @@
         {% include 'navbar.html' %}
     {% endblock %}
 <div class="content">
-    {% if error %}
-        <p>{{ error }}</p>
-    {% endif %}
+<section class="hero">
+            <h1>Welcome to WebMessage</h1>
+            <p>Your platform for secure and simple communication.</p>
+        </section>
+        <section class="features">
+            <div class="feature-item">
+                <img src="/static/icons/speech-bubble.png" alt="Simple Communication">
+                <h2>Simple Communication</h2>
+                <p>Exchange messages easily without complications.</p>
+            </div>
+            <div class="feature-item">
+                <img src="/static/icons/encrypt.png" alt="Data Encryption">
+                <h2>Data Encryption</h2>
+                <p>Your messages are end-to-end encrypted for maximum confidentiality.</p>
+            </div>
+            <div class="feature-item">
+                <img src="/static/icons/easy.png" alt="Ease of Use">
+                <h2>Ease of Use</h2>
+                <p>No need for a hundred features.</p>
+            </div>
+            <div class="feature-item">
+                <img src="/static/icons/lock.png" alt="Security">
+                <h2>Security</h2>
+                <p>Advanced security protocols to protect your communications.</p>
+            </div>
+        </section>
+    </div>
 </div>
 </body>
 </html>

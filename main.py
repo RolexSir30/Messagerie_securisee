@@ -174,7 +174,6 @@ def login():
                 # Générer et envoyer le code de vérification par e-mail
                 verification_code = str(randint(100000, 999999))
                 send_verification_email(user_email, verification_code)
-
                 # Stocker le code de vérification dans la session
                 session['verification_code'] = verification_code
                 return render_template("verify_email.html")
@@ -210,7 +209,7 @@ def send_verification_email(recipient_email, verification_code):
     smtp_username = 'oneoclockqimj@outlook.fr'
     smtp_password = os.environ.get("SMTP_PASSWORD")
 
-    msg = MIMEText(f"Votre code de vérification est : {verification_code}")
+    msg = MIMEText(f"Verification code : {verification_code}")
     msg['Subject'] = 'Code de vérification'
     msg['From'] = sender_email
     msg['To'] = recipient_email
@@ -301,6 +300,7 @@ def sign_message(message, encrypted_private_key_pem):
 # Vérification de la signature
 def verify_signature(message, signature, public_key):
     pbkey_object = load_pem_public_key(public_key.encode(), backend=default_backend())
+    #message = message.encode()
     try:
         pbkey_object.verify(
             signature,
@@ -409,10 +409,10 @@ def message_details():
     if message:
         source_name = message['source_name']
         destination_name = message['destination_name']
-        if destination_name == username :
+        if destination_name == username:
             # Récupére la clé privée du destinataire
             cursor.execute("SELECT private_key FROM user WHERE name = %s", (destination_name,))
-            # On récupère la clé privé crypté de la bdd
+            # On récupère la clé privé chiffrée de la bdd
             encrypted_recipient_private_key_pem = cursor.fetchone()['private_key']
             # On décrypte la clé privé à l'aide de la fonction decrypt_private_key
             decrypted_private_key_pem = decrypt_private_key(encrypted_recipient_private_key_pem.encode('utf-8'))
